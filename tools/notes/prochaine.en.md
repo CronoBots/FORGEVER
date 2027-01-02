@@ -4,3 +4,4 @@
 ### Fixes
 - **Enchants.** The advice no longer changes once applied: if you already have the best you can get, the addon says so.
 - **Quest targets.** The monster's face now shows for quests unique to Forever too, and from the first fight.
+- **Cooldown countdown.** The short wait after each spell is visible again: a spell no longer looks ready too early.

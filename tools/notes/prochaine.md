@@ -4,3 +4,4 @@
 ### Corrections
 - **Enchantements.** Le conseil ne change plus une fois posé : si tu as déjà le meilleur que tu peux avoir, l'addon te le dit.
 - **Cibles de tes quêtes.** Le visage du monstre s'affiche aussi pour les quêtes propres à Forever, et dès le premier combat.
+- **Décompte sur les recharges.** La courte attente après chaque sort se voit de nouveau : un sort n'a plus l'air prêt trop tôt.

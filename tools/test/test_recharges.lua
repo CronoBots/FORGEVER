@@ -80,12 +80,19 @@ ns:SetConfort("cdNumbersGrey", false); RunTimers(); check("gris coupé : le voil
 CD.IsShown = function() return true end; dark(); CD.scripts.OnHide(); check("barre entière cachée : le voile reste", V.on == true)
 CD.IsShown = function() return false end; CD.scripts.OnHide(); check("recharge cachée par le jeu : pareil", V.on == false)
 dark(); ClearActionButtonCooldowns(CD); check("case vidée : pareil", V.on == false)
-INFO = { isActive = true, duration = 1.5, isOnGCD = true }; check("temps d'attente commun : rien", not dark())
+INFO = { isActive = true, duration = 1.5, isOnGCD = true }; check("temps d'attente commun : pas assombri", not dark())
+check("… mais le voile du jeu le montre (le clic est encore refusé)", CD.swipe == true and CD.edge == true)
+INFO = { isActive = true, duration = 120, isOnGCD = false }; dark(); check("vraie recharge : les chiffres, sans le voile", CD.swipe == false and CD.edge == false)
+INFO = { isActive = true, duration = 1.5, isOnGCD = true }; dark(); ns:SetConfort("cdNumbersSize", "large"); RunTimers()
+check("réglage changé pendant l'attente : le voile reste", CD.swipe == true); ns:SetConfort("cdNumbersSize", "normal"); RunTimers()
+INFO = { isActive = false, duration = 0 }; dark(); check("sort prêt : plus de voile", CD.swipe == false)
 issecretvalue = function(v) return v == "secret" end
-INFO = { isActive = true, duration = "secret", isOnGCD = true }; check("en combat, temps d'attente commun : rien", not dark())
-INFO = { isActive = true, duration = "secret", isOnGCD = false }; check("en combat, vraie recharge : assombri", dark())
+INFO = { isActive = true, duration = "secret", isOnGCD = true }; check("en combat, temps d'attente commun : le voile, pas assombri", not dark() and CD.swipe == true)
+INFO = { isActive = true, duration = "secret", isOnGCD = false }; check("en combat, vraie recharge : assombri, sans le voile", dark() and CD.swipe == false)
 issecretvalue = nil
 CooldownFrame_Set(PET, 0, 10, 1); check("familier : assombri", ns._CooldownNumbers.shade(PET).on == true)
+CooldownFrame_Set(PET, 0, 1.5, 1); check("familier, attente commune : le voile", PET.swipe == true and ns._CooldownNumbers.shade(PET).on == false)
+CooldownFrame_Set(PET, 0, 0, 1); check("familier prêt : plus de voile", PET.swipe == false)
 check("le temps d'attente commun ne clignote pas", CD.least == 2000, CD.least)
 local f = CD.formatter
 check("le jeu reçoit nos règles", f ~= nil)

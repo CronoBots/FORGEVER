@@ -110,6 +110,17 @@ local function waits(info)
   if plain(info.duration) and ns.isNum(info.duration) then return info.duration * 1000 > SHORT end
   return not (plain(info.isOnGCD) and info.isOnGCD == true)
 end
+-- L'attente commune (1,5 s après chaque sort) n'a ni chiffre ni icône assombrie, et le voile du jeu est retiré : le sort avait
+-- l'air prêt alors que le jeu refusait encore le clic (02/01/2027, « le sort est prêt, je clique, il ne part pas toujours »).
+-- Pour elle, et elle seule, le voile du jeu revient.
+local function common(cd, want)
+  local was = kept[cd]
+  want = want and true or false
+  if not was or was.common == want then return end
+  was.common = want
+  local veil = want or ns:ConfortOn("cdNumbersVeil")
+  do_(cd, "SetDrawSwipe", veil and was.swipe); do_(cd, "SetDrawEdge", veil and was.edge)
+end
 local function onButton(b)
   local cd = type(b) == "table" and rawget(b, "cooldown")
   if not (cd and kept[cd]) then return end
@@ -119,12 +130,16 @@ local function onButton(b)
     if plain(b.spellID) and b.spellID then info = ask(C_Spell and C_Spell.GetSpellCooldown, b.spellID)
     elseif plain(b.action) and b.action then info = ask(C_ActionBar and C_ActionBar.GetActionCooldown, b.action) end
   end
-  shade(cd, on and waits(info))
+  local long = on and waits(info)
+  shade(cd, long)
+  if on then common(cd, not long and type(info) == "table" and plain(info.isActive) and info.isActive == true) end
 end
 local function onSet(cd, _, duration, enable)
   if not kept[cd] or shades[cd] == nil and not ns:ConfortOn("cdNumbers") then return end
   local on = ns:ConfortOn("cdNumbers") and not ns:ConfortOn("cdNumbersVeil") and not (plain(enable) and (enable == 0 or enable == false))
-  shade(cd, on and (not plain(duration) or ns.isNum(duration) and duration * 1000 > SHORT))
+  local long = on and (not plain(duration) or ns.isNum(duration) and duration * 1000 > SHORT)
+  shade(cd, long)
+  if on then common(cd, not long and ns.isNum(duration) and duration > 0) end
 end
 local hooked = false
 local function hook()
@@ -150,6 +165,7 @@ local function put(cd, little, button)
   do_(cd, "SetMinimumCountdownDuration", SHORT)
   fine = do_(cd, "SetHideCountdownNumbers", false) and fine
   -- (le voile ne part que si les chiffres ont bien été acceptés : jamais une recharge sans rien pour la montrer)
+  was.common = nil -- (redit au prochain sort)
   if fine then do_(cd, "SetDrawSwipe", veil and was.swipe); do_(cd, "SetDrawEdge", veil and was.edge) end
 end
 local function back(cd, was)
