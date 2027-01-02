@@ -3,7 +3,7 @@
 ## Notes: Spanish texts of FORGEVER. Loaded only when this language is the one in use.
 ## Notes-frFR: Les textes de FORGEVER en espagnol. Chargé seulement si cette langue est utilisée.
 ## Author: Drakotan Hurlesang
-## Version: 3.15.2
+## Version: 3.16.0
 ## LoadOnDemand: 1
 ## Group: FORGEVER
 ## Category: FORGEVER

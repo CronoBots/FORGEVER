@@ -34,7 +34,7 @@ TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "release-tem
 GROUPS = {"fr": ["Important", "Nouveautés", "Améliorations", "Corrections"],
           "en": ["Important", "New", "Improvements", "Fixes"]}
 IN_GAME_FROM = (3, 9, 4)   # premières notes gardées dans l'addon
-IN_GAME_MAX = 17           # versions gardées dans l'addon (la fenêtre en jeu laisse relire les anciennes)
+IN_GAME_MAX = 18           # versions gardées dans l'addon (la fenêtre en jeu laisse relire les anciennes)
 # Notes courtes (02/01/2027, un joueur sur la 3.15.2 et ses 116 puces : « flemme de tout lire, c'est mastoc »)
 SHORT_AFTER = (3, 15, 2)   # les versions d'après
 MAX_CARDS, MAX_BULLETS, MAX_WORDS = 5, 20, 35   # points forts, puces (sans « Important »), mots par puce
