@@ -21,23 +21,23 @@ local CHUNK = 220
 -- n'importe quel ordre. L'ORDRE de cette liste ne doit pas changer : il sert d'index dans les messages de guilde.
 local BRS, BRD, SW, OG, DWM = "Pic Rochenoire", "Profondeurs de Rochenoire", "Hurlevent", "Orgrimmar", "Marécage d'Âprefange"
 local WPL = "Maleterres de l’ouest"
--- Scholomance : versions Alliance et Horde séparées d'après l'API officielle (réputation gagnée : Hurlevent ou
--- Fossoyeuse ; texte de la quête : alchimiste Arbington ou apothicaire Dithers). Trois paires ont un texte et des
--- récompenses identiques, sans indice de faction : elles restent « l'une ou l'autre » (chacun ne peut terminer que la
--- sienne, la détection reste exacte).
+-- Scholomance : chaque faction a ses propres quêtes (QuestieDB Forever : races demandées et quêtes précédentes ; 02/01/2027,
+-- une étape double montrait à l'Alliance l'apothicaire de la Horde).
 -- Étape sans quête : « item » (objet à obtenir ; compte encore une fois utilisé) ou « rep » (faction, niveau à
 -- atteindre) ; « inst » : repère à l'entrée de ce donjon ; « how » : une précision dans l'infobulle. « opt » :
--- facultative, jamais proposée comme prochaine étape.
+-- facultative, jamais proposée comme prochaine étape. « quest » : l'objet ne tombe qu'avec cette quête, à prendre d'abord.
+local ROWE = { 1453, 74.2, 90.3 } -- (l'écuyer Rowe, aux portes de Hurlevent : QuestieDB Forever)
+local CALL = "Si elle ne t'est pas proposée, prends d'abord « Un appel aux armes : les Maleterres » dans une capitale."
 local function scholoChain(fac)
   local A = fac == "Alliance"
   return {
-    A and { q = { 5092 }, t = "Nettoyer le passage", z = WPL } or { q = { 5096 }, t = "Diversions écarlates", z = WPL },
+    A and { q = { 5092 }, t = "Nettoyer le passage", z = WPL, how = CALL } or { q = { 5096 }, t = "Diversions écarlates", z = WPL, how = CALL },
     { q = { A and 5097 or 5098 }, t = "Tout au long des tours de guet", z = WPL },
     { q = { A and 5533 or 838 }, t = "Scholomance", z = WPL },
-    { q = { 964, 5537 }, t = "Fragments de squelette", z = WPL, alt = "une version par faction, l’API ne dit pas laquelle" },
-    { q = { 5514, 5538 }, t = "Moisissure rime avec…", z = WPL, alt = "une version par faction, l’API ne dit pas laquelle" },
+    { q = { A and 5537 or 964 }, t = "Fragments de squelette", z = WPL },
+    { q = { A and 5538 or 5514 }, t = "Moisissure rime avec…", z = WPL },
     { q = { A and 5801 or 5802 }, t = "Forgée dans la Fournaise", z = "Tanaris" },
-    { q = { 5803, 5804 }, t = "Le Scarabée d'Araj", z = WPL, alt = "une version par faction, l’API ne dit pas laquelle" },
+    { q = { A and 5803 or 5804 }, t = "Le Scarabée d'Araj", z = WPL },
     { q = { A and 5505 or 5511 }, t = "La clé de Scholomance", z = WPL },
   }
 end
@@ -71,8 +71,8 @@ ns.ATTUNEMENTS = {
         { q = { 4264 }, t = "Une Note chiffonnée", z = BRD },
         { q = { 4282 }, t = "Un espoir en lambeaux", z = BRD },
         { q = { 4322 }, t = "Evasion !", z = BRD },
-        { q = { 6402 }, t = "Le rendez-vous à Hurlevent", z = SW },
-        { q = { 6403 }, t = "La grande mascarade", z = SW },
+        { q = { 6402 }, t = "Le rendez-vous à Hurlevent", z = SW, fin = ROWE },
+        { q = { 6403, 99435 }, t = "La grande mascarade", z = SW, go = ROWE },
         { q = { 6501 }, t = "L'Œil de dragon", z = SW },
         { q = { 6502 }, t = "Amulette drakefeu", z = BRS },
       },
@@ -88,7 +88,7 @@ ns.ATTUNEMENTS = {
         { q = { 6582 }, t = "L'épreuve des crânes, Clairvoyant", z = DWM, par = true },
         { q = { 6583 }, t = "L'épreuve des crânes, Somnus", z = DWM, par = true },
         { q = { 6584 }, t = "L'épreuve des crânes, Chronalis", z = DWM, par = true },
-        { q = { 6585 }, t = "L'épreuve des crânes, Axtroz", z = DWM, par = true },
+        { q = { 6585 }, t = "L'épreuve des crânes, Axtroz", z = DWM }, -- (ne s'ouvre qu'après les trois autres)
         { q = { 6601 }, t = "Ascension...", z = DWM },
         { q = { 6602 }, t = "Le sang du champion des dragons noirs", z = BRS },
       },
@@ -113,10 +113,10 @@ ns.ATTUNEMENTS = {
       { q = { 6822 }, t = "Le Cœur du Magma", z = "Cœur du Magma" },
       { rep = { 749, 6 }, t = "Être honoré auprès des Hydraxiens", z = "Cœur du Magma" },
       { q = { 6823 }, t = "Agent de Hydraxis", z = "Azshara, une fois honoré auprès des Hydraxiens" },
-      { item = 17329, t = "Main de Lucifron", z = "Cœur du Magma, sur Lucifron", par = true },
-      { item = 17331, t = "Main de Gehennas", z = "Cœur du Magma, sur Gehennas", par = true },
-      { item = 17332, t = "Main de Shazzrah", z = "Cœur du Magma, sur Shazzrah", par = true },
-      { item = 17330, t = "Main de Sulfuron", z = "Cœur du Magma, sur le messager de Sulfuron", par = true },
+      { item = 17329, quest = 6824, t = "Main de Lucifron", z = "Cœur du Magma, sur Lucifron", par = true },
+      { item = 17331, quest = 6824, t = "Main de Gehennas", z = "Cœur du Magma, sur Gehennas", par = true },
+      { item = 17332, quest = 6824, t = "Main de Shazzrah", z = "Cœur du Magma, sur Shazzrah", par = true },
+      { item = 17330, quest = 6824, t = "Main de Sulfuron", z = "Cœur du Magma, sur le messager de Sulfuron", par = true },
       { q = { 6824 }, t = "Les mains de l'ennemi", z = "Azshara" },
       { q = { 7486 }, t = "La récompense du héros", z = "Azshara", opt = true },
     } },
@@ -125,13 +125,13 @@ ns.ATTUNEMENTS = {
   { key = "dalkey", kind = "key", name = "Clé des égouts de Dalaran (Cité de Dalaran)", quests = { 92458, 96984 }, items = { 277507 },
     steps = { Alliance = {
       { q = { 92432 }, t = "Une requête alarmante", z = "Contreforts de Hautebrande (émissaire Jacques)", go = { 1424, 48.3, 60.0 } },
-      { q = { 92458 }, t = "Cœur de la perturbation", z = "Montagnes d'Alterac (Image de l'archimage Modera) : la clé vient en acceptant la quête", go = { 1416, 14.3, 59.6 } },
+      { q = { 92458 }, t = "Cœur de la perturbation", z = "Forêt des Pins-Argentés, devant les égouts de Dalaran", key = 277507, how = "La clé vient dès que tu acceptes la quête de l'Image de l'archimage Modera.", go = { 1421, 68.4, 45.2 } },
     }, Horde = {
       { q = { 544 }, t = "L'invasion de la prison", z = "Montagnes d'Alterac (Magus Wordeen, Moulin-de-Tarren)", go = { 1424, 61.5, 20.9 }, par = true },
-      { q = { 93680 }, en = "Key to the City", z = "Montagnes d'Alterac (Magus Wordeen, Moulin-de-Tarren)", go = { 1424, 61.5, 20.9 }, par = true },
+      { q = { 93680 }, fr = "Clé de la ville", en = "Key to the City", z = "Montagnes d'Alterac (Magus Wordeen, Moulin-de-Tarren)", go = { 1424, 61.5, 20.9 }, par = true },
       { q = { 545 }, t = "Les patrouilles de Dalaran", z = "Montagnes d'Alterac" },
-      { q = { 92434 }, en = "Blood in the Streets", z = "Forêt des Pins-Argentés, devant les égouts de Dalaran", go = { 1421, 68.5, 45.1 } },
-      { q = { 96984 }, t = "Cœur de la perturbation", z = "Montagnes d'Alterac (Image de l'archimage Modera) : la clé vient en acceptant la quête", go = { 1416, 14.3, 59.6 } },
+      { q = { 92434 }, fr = "Du sang dans les rues", en = "Blood in the Streets", z = "Forêt des Pins-Argentés, devant les égouts de Dalaran", go = { 1421, 68.5, 45.1 } },
+      { q = { 96984 }, t = "Cœur de la perturbation", z = "Forêt des Pins-Argentés, devant les égouts de Dalaran", key = 277507, how = "La clé vient dès que tu acceptes la quête de l'Image de l'archimage Modera.", go = { 1421, 68.4, 45.2 } },
     } } },
   -- Sceptre des Sables changeants : ouvre les portes d'Ahn'Qiraj ; montré quand le raid approche (voir ATT_ZONE)
   { key = "sceptre", kind = "item", name = "Sceptre des Sables changeants (Ahn'Qiraj)", quests = { 8742 }, items = { 21175 },
@@ -173,20 +173,20 @@ ns.ATTUNEMENTS = {
   { key = "sac", kind = "item", name = "Sac de couchage douillet (expérience)", quests = { 79976 }, items = { 211527 },
     steps = {
       Alliance = {
-        { q = { 79008 }, en = "...and that note you found", z = "Marche de l'Ouest, puis Les Tarides", go = { 1436, 37, 50 } },
-        { q = { 79192 }, en = "Stepping Stones", z = "Les Tarides, puis Les Serres-Rocheuses", go = { 1413, 46, 74 } },
-        { q = { 79980 }, en = "Scramble", z = "Les Serres-Rocheuses" },
-        { q = { 79974 }, en = "Wet Job", z = "Loch Modan, sur le barrage", go = { 1432, 49, 12 } },
-        { q = { 79975 }, en = "Eagle's Fist", z = "Contreforts de Hautebrande, en haut du mur de Thoradin" },
-        { q = { 79976 }, en = "This Must Be the Place", z = "Contreforts de Hautebrande, en haut du mur de Thoradin" },
+        { q = { 79008 }, fr = "… et cette note que vous avez trouvée", en = "...and that note you found", z = "Marche de l'Ouest, puis Les Tarides", go = { 1436, 37, 50 } },
+        { q = { 79192 }, fr = "Tort-tue", en = "Stepping Stones", z = "Les Tarides, puis Les Serres-Rocheuses", go = { 1413, 46, 74 } },
+        { q = { 79980 }, fr = "Décaniller", en = "Scramble", z = "Les Serres-Rocheuses" },
+        { q = { 79974 }, fr = "Travail humide", en = "Wet Job", z = "Loch Modan, sur le barrage", go = { 1432, 49, 12 } },
+        { q = { 79975 }, fr = "Le poing de l’aigle", en = "Eagle's Fist", z = "Contreforts de Hautebrande, en haut du mur de Thoradin" },
+        { q = { 79976 }, fr = "Ça doit être ici", en = "This Must Be the Place", z = "Contreforts de Hautebrande, en haut du mur de Thoradin" },
       },
       Horde = {
-        { q = { 79007 }, en = "...and that note you found", z = "Les Tarides, puis Marche de l'Ouest", go = { 1413, 46, 74 } },
-        { q = { 79192 }, en = "Stepping Stones", z = "Marche de l'Ouest, puis Les Serres-Rocheuses", go = { 1436, 37, 50 } },
-        { q = { 79980 }, en = "Scramble", z = "Les Serres-Rocheuses" },
-        { q = { 79974 }, en = "Wet Job", z = "Loch Modan, sur le barrage", go = { 1432, 49, 12 } },
-        { q = { 79975 }, en = "Eagle's Fist", z = "Contreforts de Hautebrande, en haut du mur de Thoradin" },
-        { q = { 79976 }, en = "This Must Be the Place", z = "Contreforts de Hautebrande, en haut du mur de Thoradin" },
+        { q = { 79007 }, fr = "… et cette note que vous avez trouvée", en = "...and that note you found", z = "Les Tarides, puis Marche de l'Ouest", go = { 1413, 46, 74 } },
+        { q = { 79192 }, fr = "Tort-tue", en = "Stepping Stones", z = "Marche de l'Ouest, puis Les Serres-Rocheuses", go = { 1436, 37, 50 } },
+        { q = { 79980 }, fr = "Décaniller", en = "Scramble", z = "Les Serres-Rocheuses" },
+        { q = { 79974 }, fr = "Travail humide", en = "Wet Job", z = "Loch Modan, sur le barrage", go = { 1432, 49, 12 } },
+        { q = { 79975 }, fr = "Le poing de l’aigle", en = "Eagle's Fist", z = "Contreforts de Hautebrande, en haut du mur de Thoradin" },
+        { q = { 79976 }, fr = "Ça doit être ici", en = "This Must Be the Place", z = "Contreforts de Hautebrande, en haut du mur de Thoradin" },
       },
     } },
   -- Sceptre de Celebras (12/12/2026) : ouvre le raccourci vers la princesse Theradras à Maraudon. Quêtes 7044 et 7046,
@@ -217,6 +217,14 @@ ns.ATTUNEMENTS = {
       { item = 277179, t = "Éclat d'Améthrax corrompu", z = "Profondeurs des Saisons, sur Amethrax", inst = 16871, par = true },
       { item = 277136, t = "Broche des Gardiennes", z = "Profondeurs des Saisons",
         how = "Utilise un éclat pour réunir les cinq. Elle ouvre la prison de Vord'anaar, la seconde moitié du raid ; une réputation auprès des Gardiennes est aussi demandée." },
+    } },
+  -- Ajout du 02/01/2027, toujours à la suite. Objets du client 1.60.1 ; Qiaga : niveau 50, élite, à 48,6 ; 68,2 (QuestieDB Forever)
+  { key = "maillet", kind = "item", name = "Marteau de Zul'Farrak (Gahz'rilla)", items = { 9240 }, inst = 1176,
+    steps = {
+      { item = 9241, t = "Maillet sacré", z = "Les Hinterlands, à Jintha'Alor, sur Qiaga la Gardienne", go = { 1425, 48.6, 68.2 },
+        how = "Qiaga est un élite de niveau 50 : vas-y en groupe." },
+      { item = 9240, t = "Marteau de Zul'Farrak", z = "Les Hinterlands, autel en haut de Jintha'Alor",
+        how = "Utilise le Maillet sacré à l'autel. À Zul'Farrak, le marteau fait sonner le gong du bassin et appelle Gahz'rilla." },
     } },
 }
 for i, a in ipairs(ns.ATTUNEMENTS) do a.bit = i end
@@ -620,8 +628,9 @@ end
 -- Accès faisable maintenant ? « open » (instance ouverte), « soon » (ouvre dans les 14 jours, avec la date)
 -- ou « closed » (pas encore ouverte sur Forever)
 local ATT_ZONE = { brd = 1584, dm = 2557, strat = 2017, scholo = 2057, ubrs = 1583, mc = 2717, ony = 2159, bwl = 2677, naxx = 3456,
-  aqual = 2717, dalkey = 16544, sceptre = 3428, celebras = 2100,
+  aqual = 2717, dalkey = 16544, sceptre = 3428, celebras = 2100, maillet = 1176,
   scarlet = 9007962, daltome = 16544, barrow = 16871 }
+ns.ATT_ZONE = ATT_ZONE -- (décor de la page : HubAcces.lua)
 local ATT_BY_KEY
 -- Accès d'une seule faction (aucun aujourd'hui) : jamais montré à l'autre (une guilde n'a qu'une faction)
 function ns.AttuneForMe(a)
@@ -838,7 +847,8 @@ end
 function ns.AttStepName(st)
   if st.t then return st.t end
   if not st.q then return st.en or "?" end
-  return ns.QuestTitle and ns.QuestTitle(st.q[1], st.en) or st.en or ("Quête n° " .. tostring(st.q[1]))
+  local name = st.fr and st.en and ns.FrEn(st.fr, st.en) or st.en -- (en attendant que le jeu donne le titre)
+  return ns.QuestTitle and ns.QuestTitle(st.q[1], name) or name or ("Quête n° " .. tostring(st.q[1]))
 end
 
 -- Progression du joueur dans un accès : { done, reached, total, steps = { { step, state = "done"|"log"|"todo", ready } }, next }

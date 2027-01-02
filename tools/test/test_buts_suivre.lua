@@ -174,8 +174,8 @@ ns:ShowHub("books"); check("page des livres", button(FOLLOW) ~= nil)
 ns:ShowHub("pvp"); check("page PvP : dit ce qu'elle suit", button("Suivre le prochain rang") ~= nil)
 local ROWS = {}
 do local rr = ns._FollowRow; ns._FollowRow = function(list, kind, id, ...) local ok = rr(list, kind, id, ...); if ok then ROWS[kind] = { row = list[#list], id = id } end return ok end end
-hub.attOpen.dm = true; ns:ShowHub("attune"); check("page des accès", ROWS.att ~= nil)
-if ROWS.att then ROWS.att.row.onClick(); check("… un clic suit l'accès", G.has("att", ROWS.att.id)) end
+ns._OpenAccess("dm"); b = button(FOLLOW); check("page des accès", b ~= nil)
+if b then b:GetScript("OnClick")(b); check("… un clic suit l'accès", G.has("att", "dm")) end
 ns._CollectionView.kind = "m"
 for _, m in ipairs(ns.CollectionList("m")) do if not m.owned and #ns.CollectionSources(m) > 0 then ns._CollectionView.open = "m" .. m.id break end end
 ns:ShowHub("collection"); check("page des montures", ROWS.coll ~= nil)
@@ -185,7 +185,7 @@ for _, x in ipairs(ns.RareList()) do ROWS.rare = nil; ns._RareView.open = x.id; 
 check("page des rares", ROWS.rare ~= nil)
 ns:SetConfort("goals", false); ROWS = {}
 ns:ShowHub("books"); check("objectifs coupés : plus de bouton", button(FOLLOW) == nil)
-ns:ShowHub("attune"); check("… ni de ligne", ROWS.att == nil)
+ns:ShowHub("attune"); check("… ni sur les accès", button(FOLLOW) == nil and button(STOP) == nil)
 ns:SetConfort("goals", true)
 -- La fiche d'une pièce : suivre sans passer par la liste de souhaits
 local ITEM = 647

@@ -21,7 +21,7 @@ local function att(key) for _, a in ipairs(ns.ATTUNEMENTS) do if a.key == key th
 local order = {}
 for _, a in ipairs(ns.ATTUNEMENTS) do order[#order + 1] = a.key end
 check("ordre des accès inchangé, nouveaux à la suite (" .. table.concat(order, ",") .. ")",
-  table.concat(order, ",") == "brd,dm,strat,scholo,ubrs,mc,ony,bwl,naxx,aqual,dalkey,sceptre,sac,celebras,scarlet,daltome,barrow")
+  table.concat(order, ",") == "brd,dm,strat,scholo,ubrs,mc,ony,bwl,naxx,aqual,dalkey,sceptre,sac,celebras,scarlet,daltome,barrow,maillet")
 -- Sceptre de Celebras (12/12/2026) : 2 étapes, les deux camps, Maraudon toujours ouvert
 local cel = att("celebras")
 check("sceptre de Celebras : 2 étapes, 7044 puis 7046", #ns:AttuneSteps(cel) == 2 and ns:AttuneSteps(cel)[1].q[1] == 7044 and ns:AttuneSteps(cel)[2].q[1] == 7046)
@@ -30,7 +30,7 @@ check("sceptre de Celebras : montré", ns.AttuneForMe(cel) and ns:AttuneState("c
 local p = ns:AttuneProgress(att("ony"))
 check("Onyxia : chaîne Horde de 14 étapes", p.total == 14 and p.steps[1].step.q[1] == 4903)
 check("Onyxia : 1 à 8 faites", p.steps[1].state == "done" and p.steps[8].state == "done")
-check("Onyxia : épreuve Axtroz faite seule (n'importe quel ordre)", p.steps[12].state == "done" and p.steps[10].state == "todo" and p.steps[11].state == "todo")
+check("Onyxia : Axtroz déjà faite, les deux autres à faire", p.steps[12].state == "done" and p.steps[10].state == "todo" and p.steps[11].state == "todo")
 check("Onyxia : Clairvoyant dans le journal", p.steps[9].state == "log")
 check("Onyxia : étape suivante = Clairvoyant (9)", p.next == 9)
 check("Onyxia : pas terminée", not p.done)
@@ -123,23 +123,18 @@ do
   local OLDGO = ns.GoTo; ns.GoTo = function(m) went = m; return true end
   -- (raids pas encore ouverts : montrés ici pour le contrôle)
   local oldState = ns.AttuneState; function ns:AttuneState() return "open" end
-  -- (la liste ne dessine que les lignes visibles : une seule suite dépliée à la fois)
   for _, key in ipairs({ "scarlet", "aqual", "barrow", "daltome", "naxx", "dm" }) do
-  for _, a in ipairs(ns.ATTUNEMENTS) do WFOHubFrame.attOpen[a.key] = a.key == key end
-  ns:ShowHub("attune")
-  for _, r in ipairs(WFOHubFrame.rows) do
-    local d = r._shown and r.data
-    if d and d.tipLines and type(d.tipLines) == "function" then d.tipLines() end
-    if d and d.key == "att:scarlet:1" then
-      local txt = table.concat(d.tipLines(), "|"); seenTip = txt:find("Armurerie", 1, true) and d.tip == "Objet à obtenir"; d.onClick()
-    elseif d and d.key == "att:aqual:5" then
-      seenRep = d.tip == "Réputation à atteindre" and table.concat(d.tipLines(), "|"):find("Ta réputation : amical", 1, true) end
-  end
+    ns._OpenAccess(key)
+    for _, f in ipairs(ns._AccessView.nodes) do if f._shown then
+      local txt = table.concat(ns._AccessTip(f.n), "|")
+      if key == "scarlet" and f.n.i == 1 then seenTip = txt:find("Armurerie", 1, true); f._scripts.OnClick(f, "LeftButton")
+      elseif key == "aqual" and f.n.i == 5 then seenRep = txt:find("Ta réputation : amical", 1, true) end
+    end end
   end
   ns.GoTo, ns.AttuneState = OLDGO, oldState
   check("page : la Clé écarlate, son infobulle et son repère", seenTip and went == 1420, went)
   check("page : réputation à atteindre, avec la tienne", seenRep)
-  WFOHubFrame.attOpen = {}
+  WFOHubFrame.attKey = false
   C_Item.GetItemCount, GetItemCount, ns.FactionStanding = oldC, oldG, oldR
   ns.ConfortChar().keysHad = nil
 end
@@ -147,7 +142,7 @@ end
 -- Fiche : étapes dans le 16e champ, relues par un autre membre
 local rec = ns:UpdateMyRecord()
 check("fiche : Onyxia = 9 étapes faites (8 + Axtroz), clé ombreforge = 1", rec.attStep.ony == 9 and rec.attStep.brd == 1)
-check("fiche : chaîne des étapes", ns.AttStepString(rec) == "1,0,0,0,0,1,9,0,1,1,0,0,0,0,0,0,0", ns.AttStepString(rec))
+check("fiche : chaîne des étapes", ns.AttStepString(rec) == "1,0,0,0,0,1,9,0,1,1,0,0,0,0,0,0,0,0", ns.AttStepString(rec))
 SENT = {}
 ns:GuildBroadcastMe(0); RunTimers()
 local out = {}
@@ -175,35 +170,12 @@ ns.db.guild = nil
 
 -- Pages : Harmonisations (Onyxia dépliée car commencée) et Guilde → Accès
 ns:ShowHub("attune")
-local rows, steps, firstSub = 0, 0, nil
-for _, r in ipairs(WFOHubFrame.rows) do
-  if r._shown then
-    rows = rows + 1
-    if r.data.key and r.data.key:match("^att:ony:%d+$") then steps = steps + 1 end
-    if r.data.key == "att:ony" then firstSub = r.sub._text end
-  end
-end
-check("page Harmonisations : Onyxia dépliée (14 étapes affichées)", steps == 14)
-print("   " .. tostring(firstSub))
-check("sous-titre Onyxia : étape suivante citée", firstSub and firstSub:find("L'épreuve des crânes, Clairvoyant", 1, true) ~= nil)
--- Un seul bouton, plus de filtre : clés et raids ensemble, « Tout replier » / « Tout déplier » selon ce qui est ouvert
-local function attRows()
-  local n, seen = 0, {}
-  for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data then n = n + 1; seen[r.data.key or ""] = true end end
-  return n, seen
-end
-local function attTools()
-  local t = {}
-  for _, b in ipairs(WFOHubFrame.toolButtons) do if b:IsShown() then t[#t + 1] = b.text:GetText() end end
-  return table.concat(t, " | ")
-end
-local tool = WFOHubFrame.toolButtons[1]
-if attTools() == "Tout replier" then tool._scripts.OnClick(tool) end
-local folded, seen = attRows()
-check("tout replié : un seul bouton « Tout déplier », Onyxia toujours dans la liste", attTools() == "Tout déplier" and seen["att:ony"] == true)
-tool._scripts.OnClick(tool)
-local unfolded = attRows()
-check("« Tout déplier » : les étapes s'affichent, le bouton devient « Tout replier »", unfolded > folded and attTools() == "Tout replier")
+local V = ns._AccessView
+local function case(i, kind) for _, f in ipairs(V.nodes) do if f._shown and f.n.i == i and (not kind or f.n.kind == kind) then return f end end end
+local steps = 0
+for i = 1, 14 do if case(i) then steps = steps + 1 end end
+check("page : Onyxia ouverte d'elle-même (la plus avancée), ses 14 étapes dessinées", WFOHubFrame.attKey == "ony" and steps == 14, steps)
+check("en-tête : étape suivante citée", V.state:GetText():find("L'épreuve des crânes, Clairvoyant", 1, true) ~= nil, V.state:GetText())
 ns:ShowHub("guild"); WFOHubFrame.gtab = "att"; ns:ShowHub("guild")
 local attRow
 for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead and type(r.name._text) == "string" and r.name._text:find("Onyxia", 1, true) then attRow = r end end
@@ -214,14 +186,9 @@ check("Guilde → Accès : ton étape affichée", attRow and attRow.sub._text:lo
 -- 29/12/2026, capture : « ne suit pas l'évolution en direct ? j'ai déjà tué Clairvoyant mais pas encore ramené la
 -- quête » : l'étape du journal dont l'objectif est accompli est dite « à rendre », et la page suit le journal
 do
-  local function clean(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-  local function stepSub()
-    for _, r in ipairs(WFOHubFrame.rows) do
-      if r._shown and r.data and clean(r.name._text):find("L'épreuve des crânes, Clairvoyant", 1, true) and not (r.data.key or ""):find("^att:ony$") then return clean(r.sub._text) end
-    end
-  end
+  local function stepSub() local f = case(9); return f and table.concat(ns._AccessTip(f.n), "|") end
   local function step() for _, x in ipairs(ns:AttuneProgress(att("ony")).steps) do if x.state == "log" then return x end end end
-  WFOHubFrame.attOpen.ony = true
+  WFOHubFrame.attKey = "ony"
   ns:ShowHub("attune")
   check("quête prise, objectif pas encore fait : « Dans ton journal »", step() and step().ready == false and (stepSub() or ""):find("Dans ton journal", 1, true) ~= nil)
   local ready = false
@@ -252,26 +219,27 @@ ns:ShowHub("attune")
 local S = ns.DungeonSet()
 check("set de donjon : 29 étapes, celles du guerrier de la Horde", #S.steps == 29 and S.steps[1].q[1] == 8920 and #S.steps[1].q == 2 and S.steps[1].q[2] == 84162 and S.steps[8].q[1] == 8944 and S.steps[17].q[1] == 9022 and S.steps[29].q[1] == 9013)
 check("amulette : Grisesabots à gauche, Isalien à droite pour un guerrier", S.steps[21].q[1] == 8966 and S.steps[24].q[1] == 8990 and S.steps[23].q[1] == 8985)
-check("toujours à part des accès de la guilde", #ns.ATTUNEMENTS == 17)
-local function setRows() local t = {}; for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data and r.data.key and r.data.key:find("^att:set05") then t[r.data.key] = r end end return t end
-check("page : une ligne de plus, repliée tant que rien n'est commencé", setRows()["att:set05"] ~= nil)
+check("toujours à part des accès de la guilde", #ns.ATTUNEMENTS == 18)
+ns._OpenAccess("set05")
+check("page : le set de donjon a sa ligne et son arbre", WFOHubFrame.attKey == "set05" and case(1, "take") ~= nil and case(29) ~= nil)
 local BAG = { [22381] = 7, [16203] = 4 }
 local OLDCOUNT = C_Item.GetItemCount
 C_Item.GetItemCount = function(id) return BAG[id] or 0 end
 DONE[8920], INLOG[8923] = true, true
-WFOHubFrame.attOpen.set05 = true; ns:ShowHub("attune")
+ns:ShowHub("attune")
 local p05 = ns:AttuneProgress(S)
 check("première étape faite, la suivante est dans le journal", p05.next == 2 and p05.steps[2].state == "log" and not p05.done)
 local need, gold, cost, all = ns:SetShopping(p05)
 local miss = {}; for _, b in ipairs(need) do miss[b[1]] = (miss[b[1]] or 0) + b[2] end
 check("liste d'avance : ce qui manque vraiment", miss[16006] == 1 and not miss[16203] and miss[12810] == 20 and miss[20520] == 4 and not miss[21982])
 check("or des quêtes qui restent : 200 po", gold == 2000000, gold)
-check("ligne « À préparer d'avance »", setRows()["att:set05:buy"] ~= nil and setRows()["att:set05:3"] ~= nil)
-check("objets comptés sur l'étape", (setRows()["att:set05:3"].sub._text or ""):find("4/4") ~= nil, setRows()["att:set05:3"].sub._text)
+check("ligne « À préparer d'avance »", V.buy:IsShown() and #V.buy.tip > 2)
+check("objets comptés sur l'étape", case(3).sub:GetText():find("4/4") ~= nil, case(3).sub:GetText())
 local went; local GO = ns.GoTo; ns.GoTo = function(m, x, y) went = m; return true end
-setRows()["att:set05:3"]._scripts.OnClick(setRows()["att:set05:3"], "LeftButton"); ns.GoTo = GO
+case(3)._scripts.OnClick(case(3), "LeftButton"); ns.GoTo = GO
 check("clic : repère chez Mux", went == 1446, went)
-check("clic droit : rien à corriger à la main", setRows()["att:set05"].data.onRightClick == nil)
+local fix = false; for _, b in ipairs(WFOHubFrame.toolButtons) do if b:IsShown() and tostring(b.text:GetText()):find("Je l'ai déjà", 1, true) then fix = true end end
+check("set de donjon : rien à corriger à la main", not fix)
 DONE[9013] = true; check("dernière quête faite : tout est vert", ns:AttuneProgress(S).done); DONE[9013], DONE[8920], INLOG[8923] = nil, nil, nil
 PLAYER.faction, PLAYER.class = "Alliance", "PALADIN"
 S = ns.DungeonSet(); check("paladin de l'Alliance : ses propres quêtes", S.steps[1].q[1] == 8908 and S.steps[21].q[1] == 8969 and S.steps[24].q[1] == 8989 and S.steps[1].bring[1][1] == 21928)

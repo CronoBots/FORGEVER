@@ -94,7 +94,7 @@ do
   local st = {}
   for _, a in ipairs(ns.ATTUNEMENTS or {}) do if a.key == "dalkey" then for _, side in pairs(a.steps) do for _, s in ipairs(side) do st[#st + 1] = ns.Tr(ns.AttStepName(s)) .. " | " .. ns.Tr(s.z) end end end end
   local all = table.concat(st, "\n")
-  check("clé de Dalaran en anglais", #st == 7 and all:find("An Alarming Request | Hillsbrad Foothills (Emissary Jacques)", 1, true) and all:find("Heart of Disruption", 1, true) and all:find("the key comes when you accept the quest", 1, true) and not all:find("[\195]"), all)
+  check("clé de Dalaran en anglais", #st == 7 and all:find("An Alarming Request | Hillsbrad Foothills (Emissary Jacques)", 1, true) and all:find("Heart of Disruption", 1, true) and all:find("Silverpine Forest, in front of the Dalaran sewers", 1, true) and not all:find("[\195]"), all)
   check("jets gagnés en anglais", ns.Tr("%.0f %% gagnés") == "%.0f%% won")
   ns:ShowItemReview(); RunTimers()
   local t = ns._ItemReview().sort.text:GetText()

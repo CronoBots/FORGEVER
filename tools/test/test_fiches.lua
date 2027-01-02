@@ -15,7 +15,7 @@ local g, now = ns:GuildDB(), time()
 g.events = { e1 = { id = "e1", raid = "Zul'Gurub", date = now + 90000, by = "Autre-Hurlesang", signups = { ["Autre-Hurlesang"] = { st = "Y", role = "T" } } } }
 local bank = ns:GBank(); bank.log = { { kind = "deposit", who = "Autre-Hurlesang", item = 2589, qty = 20, t = now - 3600 } }
 ns:Wishlist()[252605] = true; ns:Wishlist()[272594] = true
-for _, k in ipairs({ "sets", "wish", "trainer", "chars", "saves", "attune", "reals", "books", "cquests", "reps", "g:gear", "g:att", "lookup", "upcoming", "bags", "ah", "crates", "g:events", "g:artisans", "g:classes", "g:specs", "g:banklog", "g:speed", "g:me", "g:ach" }) do
+for _, k in ipairs({ "sets", "wish", "trainer", "chars", "saves", "reals", "books", "cquests", "reps", "g:gear", "g:att", "lookup", "upcoming", "bags", "ah", "crates", "g:events", "g:artisans", "g:classes", "g:specs", "g:banklog", "g:speed", "g:me", "g:ach" }) do
   if k == "lookup" then ns._LookFilters.slot = "head" elseif k == "bags" then hub.bagView = "chars" end
   ns:ShowHub(k); RunTimers()
   if hub.detailShown then -- (à côté du panneau de détail : la largeur de la liste, sans la partie droite)
@@ -41,8 +41,6 @@ end
 for _, k in ipairs({ "upgrades", "pvp", "g:members", "home" }) do
   ns:ShowHub(k); RunTimers(); check(k .. " : pas de fiche d'une autre page", not ns._HeroFrame:IsShown())
 end
-ns:ShowHub("attune"); RunTimers(); local r = ns._HeroFrame.side.rows[1]
-r._scripts.OnClick(r); local open = false; for _, v in pairs(hub.attOpen) do open = open or v end
-check("harmonisations : un clic ouvre la chaîne", open)
+ns:ShowHub("attune"); RunTimers(); check("accès : sa propre page, sans fiche", not ns._HeroFrame:IsShown() and ns._AccessView:IsShown())
 wipe(ns:Wishlist()); ns:ShowHub("wish"); RunTimers(); check("souhaits vides : la page explique, sans fiche", not ns._HeroFrame:IsShown())
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") end

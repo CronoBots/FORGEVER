@@ -2185,16 +2185,8 @@ PAGE_FUNCS.talents = function()
     free > 0 and string.format(" (%d à placer dans la fenêtre des talents du jeu)", free) or "", nextTxt))
 end
 
--- Harmonisations et clés : chaque chaîne de quêtes étape par étape, dépliable (état lu sur le client : quêtes
--- terminées, quêtes du journal, objets possédés)
+-- Harmonisations et clés : lieux et quêtes des étapes (la page elle-même : HubAcces.lua)
 
--- Infobulle d'une étape du set de donjon : où, comment, ce qu'on y gagne
-local function tipOf(st)
-  local t = { st.z }
-  if st.how then t[#t + 1] = st.how end
-  if st.give then t[#t + 1] = ns.FrEn("Tu y gagnes : ", "You get: ") .. ns.Tr(st.give) end
-  return t
-end
 -- Lieu d'une quête d'étape (HarmonisationsData.lua) : « carte,x,y,nom », « i<donjon>,nom » (repère à l'entrée du
 -- donjon), « o<objet>,nom » (elle commence avec un objet trouvé) ; « nom~nom anglais »
 local function attPlace(s)
@@ -2259,160 +2251,7 @@ local function attPlaceText(p)
   if p.item then return (p.who or "?") .. " · " .. ns.Tr("objet trouvé") .. (where and (" (" .. where .. ")") or "") end
   return (p.who or "?") .. (where and (" (" .. where .. ")") or "")
 end
-PAGE_FUNCS.attune = function()
-  local s, acc = skin(), accent()
-  hub.pageTitle:SetText("Accès aux raids")
-  clearToolbar()
-  local rec = ns:UpdateMyRecord()
-  local groups = { open = {}, soon = {} }
-  local doneCount, shown, anyOpen = 0, 0, false
-  local todo, started = {}, 0 -- (la fiche : l'étape suivante de chaque accès)
-  local set05 = ns.DungeonSet() -- (set de donjon amélioré : à part des accès, voir SetDonjon.lua)
-  for _, a in ipairs(ns.ATTUNEMENTS) do
-    local st, when = ns:AttuneState(a.key)
-    if groups[st] then table.insert(groups[st], { a = a, when = when }) end
-  end
-  local list = {}
-  local function block(entries, header)
-    if #entries == 0 then return end
-    list[#list + 1] = { header = header, count = #entries }
-    -- En cours d'abord (la plus avancée en tête), puis à commencer, et les accès que tu as déjà à la fin
-    local at = {}
-    for i, e in ipairs(entries) do
-      local p = ns:AttuneProgress(e.a)
-      local n, fini = 0, p.done
-      if not e.a.set then fini = ns.AttOf(rec, e.a.key) end
-      for _, x in ipairs(p.steps) do if x.state == "done" then n = n + 1 end end
-      at[e] = (fini and 2000 or n == 0 and 1000 or 500 - n / math.max(1, p.total) * 100) + i / 1000
-    end
-    table.sort(entries, function(x, y) return at[x] < at[y] end)
-    for _, e in ipairs(entries) do
-      local a = e.a
-      if not a.set then shown = shown + 1 end
-      local p = ns:AttuneProgress(a)
-      local manual = rec.attManual and rec.attManual[a.key]
-      local done
-      if a.set then done = p.done else done = ns.AttOf(rec, a.key) end
-      if done and not a.set then doneCount = doneCount + 1 end
-      local doneSteps = 0
-      for _, x in ipairs(p.steps) do if x.state == "done" then doneSteps = doneSteps + 1 end end
-      -- Déplié par défaut : les chaînes commencées et pas finies
-      local open = hub.attOpen[a.key]
-      if open == nil then open = not done and doneSteps > 0 end
-      if open and p.total > 0 then anyOpen = true end
-      local nx = p.next and p.steps[p.next]
-      if not done and doneSteps > 0 then started = started + 1 end
-      if not done and nx and not e.when then
-        todo[#todo + 1] = { _k = doneSteps / math.max(1, p.total), _n = #todo, icon = attIcon(a), title = ns.Tr(ns.AttStepName(nx.step)), sub = ns.Tr(a.name), right = doneSteps .. " / " .. p.total,
-          tip = "Clic : voir la chaîne", go = function() hub.attOpen[a.key] = true; ns:ShowHub("attune") end }
-      end
-      local sub
-      if done then sub = "|cff4dff66✓ Terminé|r" .. (manual ~= nil and " · coché à la main" or "")
-      elseif p.total == 0 then sub = "Clé à ramasser en jeu (pas de chaîne de quêtes)" .. (manual == false and " · décoché à la main" or "")
-      elseif not nx then sub = "Toutes les étapes sont faites" .. (manual == false and " · décoché à la main" or "")
-      elseif doneSteps == 0 then sub = "Pas commencé · |cffffd1001re étape :|r " .. ns.AttStepName(nx.step) .. " |cff9a9a9a(" .. nx.step.z .. ")|r"
-      else
-        sub = string.format("|cffffd100Étape suivante :|r %s |cff9a9a9a(%s)|r%s", ns.AttStepName(nx.step), nx.step.z, nx.state == "log" and (nx.ready and " · |cff4dff66objectif accompli, à rendre|r" or " · |cff4dff66dans ton journal|r") or "")
-      end
-      if a.set and doneSteps == 0 and (UnitLevel("player") or 60) < 58 then sub = "Dès le niveau 58, avec les brassards de ton set de donjon" end
-      -- Pas encore le niveau de l'étape suivante (celui de sa quête, sinon celui de son donjon)
-      if not done and nx and not a.set then
-        local aq = ns.AttuneQuest(nx.step)
-        local info = nx.step.inst and ns.INSTANCE_INFO[nx.step.inst]
-        local from = aq and aq.req or info and info[1] or 0
-        if from > (UnitLevel("player") or 60) then sub = "|cffff8000" .. ns.FrEn("dès le niveau ", "from level ") .. from .. "|r · " .. sub end
-      end
-      if e.when then sub = "|cffffd100Ouvre le " .. e.when:gsub("^(%d+)-(%d+)-(%d+)$", "%3/%2") .. "|r · " .. sub end
-      list[#list + 1] = { key = "att:" .. a.key, title = a.name, quality = 1, icon = attIcon(a), sub = sub,
-        titleColor = done and { 0.3, 1, 0.4 } or nil,
-        right = done and "|cff4dff66Fait|r" or (p.total > 0 and (doneSteps .. " / " .. p.total) or "—"),
-        right2 = p.total > 0 and (open and "|TInterface\\Buttons\\UI-MinusButton-Up:18:18|t" or "|TInterface\\Buttons\\UI-PlusButton-Up:18:18|t") or "",
-        pct = done and 100 or (p.total > 0 and doneSteps / p.total * 100 or nil),
-        onClick = p.total > 0 and function() hub.attOpen[a.key] = not open; ns:ShowHub("attune") end or nil,
-        onRightClick = not a.set and function() ns:ToggleAttManual(a.key); ns:ShowHub("attune") end or nil,
-        tipLines = a.set and { "Clic : " .. (open and "replier" or "voir") .. " la chaîne", "Tes pièces de donjon deviennent leur version améliorée : elles sont reprises en échange.",
-            "Être honoré auprès de l'Aube d'argent est demandé en route." } or { "Clic : " .. (open and "replier" or "voir") .. " la chaîne · clic droit : corriger ton statut à la main",
-          "(l'addon lit tes quêtes terminées, ton journal et tes objets)" } }
-      if open then
-        ns._FollowRow(list, "att", a.key, not done and not e.when, ns.FrEn("La quête du moment sous tes quêtes : où la prendre, quoi faire, à qui la rendre", "The current quest under your quests: where to take it, what to do, who to hand it to"), function() ns:ShowHub("attune") end)
-        if a.set and not done then
-          local need, gold, cost, all = ns:SetShopping(p)
-          if #need > 0 or gold > 0 then
-            local tips = { "Pour toutes les étapes qui restent.", ns.Tr("Or demandé par les quêtes : ") .. ns.MoneyText(gold),
-              cost and ns.Tr(all and "Objets, aux prix de l'hôtel des ventes : " or "Objets, pour ceux dont le prix est connu : ") .. ns.MoneyText(cost) or "Ouvre l'hôtel des ventes pour connaître le prix des objets." }
-            for k, l in ipairs(ns.SetShoppingLines(need)) do table.insert(tips, k, l) end
-            list[#list + 1] = { key = "att:" .. a.key .. ":buy", indent = 24, title = "À préparer d'avance", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_10",
-              titleColor = acc, sub = #need > 0 and table.concat(ns.SetShoppingLines(need), " · ") or "Tu as déjà tout ce qui s'achète.", right = ns.MoneyShort(gold + (cost or 0)),
-              tipLines = tips }
-          end
-        end
-        for i, x in ipairs(p.steps) do
-          local st = x.step
-          local isNext = i == p.next
-          local needs = a.set and x.state ~= "done" and ns.SetStepNeeds(st) or nil
-          local stateTxt = x.state == "done" and "|cff4dff66✓ Faite|r" or (x.state == "log" and (x.ready and "|cff4dff66Objectif accompli : à rendre|r" or "|cffffd100Dans ton journal|r")
-            or (isNext and "|cffffd100► Prochaine étape|r" or "|cff9a9a9aÀ faire|r"))
-          -- Départ et rendu de la quête (repères), son niveau et son objectif (HarmonisationsData.lua, d'après QuestieDB)
-          local aq = ns.AttuneQuest(st)
-          local from, to = aq and aq.s, aq and aq.e
-          if st.go and not (from and from.map) then from = { map = st.go[1], x = st.go[2], y = st.go[3], who = from and from.who, item = from and from.item } end
-          if st.inst and not from then
-            local m, x, y = ns.InstanceEntrance(st.inst)
-            from = { map = m, x = x, y = y, inst = ns.InstanceName and ns.InstanceName(st.inst) }
-          end
-          local name = ns.Tr(ns.AttStepName(st))
-          local lvl = aq and aq.lvl and aq.lvl > 0 and string.format(ns.FrEn("niv. %d", "lvl %d"), aq.lvl) or nil
-          list[#list + 1] = { key = "att:" .. a.key .. ":" .. i, indent = 24, title = ns.AttStepName(st), quality = 1, icon = st.item and x.state ~= "done" and itemIcon(st.item) or STEP_ICONS[x.state],
-            titleColor = x.state == "done" and s.muted or (isNext and acc or s.text),
-            sub = stateTxt .. " · " .. (needs or st.z) .. (lvl and (" · |cff9a9a9a" .. lvl .. "|r") or "") .. (st.opt and " · |cff9a9a9afacultative|r" or st.par and " · |cff9a9a9adans n'importe quel ordre|r" or ""),
-            right = st.give or tostring(i), rightColor = st.give and x.state ~= "done" and acc or s.muted,
-            onClick = from and from.map and function() ns.GoTo(from.map, from.x, from.y, name, true) end or nil,
-            onRightClick = to and to.map and function() ns.GoTo(to.map, to.x, to.y, name .. " · " .. ns.Tr("à rendre"), true) end or nil,
-            tip = st.item and "Objet à obtenir" or st.rep and "Réputation à atteindre" or "Quête n° " .. table.concat(st.q, " ou ") .. (st.alt and (" — " .. st.alt) or ""),
-            tipLines = function()
-              local t = a.set and tipOf(st) or { st.how and ns.Tr(st.how) or nil }
-              if st.rep and x.state ~= "done" then
-                local _, _, cur, max = ns._FactionProgress(st.rep[1])
-                local at = ns:FactionStanding(st.rep[1])
-                if at and ns.REP_LABELS[at] then
-                  t[#t + 1] = ns.Tr("Ta réputation :") .. " " .. ns.Tr(ns.REP_LABELS[at]) .. (cur and max and string.format(" (%d / %d)", cur, max) or "")
-                end
-              end
-              if aq and aq.lvl and aq.lvl > 0 then
-                t[#t + 1] = aq.req and aq.req > 0 and string.format(ns.FrEn("Niveau %d · dès le niveau %d", "Level %d · from level %d"), aq.lvl, aq.req)
-                  or string.format(ns.FrEn("Niveau %d", "Level %d"), aq.lvl)
-              end
-              if aq and aq.obj then t[#t + 1] = "|cffffd100" .. ns.Tr("Objectif :") .. "|r " .. aq.obj end
-              if from and not st.item then t[#t + 1] = "|cffffd100" .. ns.Tr("Départ :") .. "|r " .. attPlaceText(from) end
-              if to then t[#t + 1] = "|cffffd100" .. ns.Tr("À rendre :") .. "|r " .. attPlaceText(to) end
-              local click = {}
-              if from and from.map then click[#click + 1] = ns.Tr(st.item and "Clic : repère à l'entrée du donjon" or "Clic : repère au départ") end
-              if to and to.map then click[#click + 1] = ns.Tr("clic droit : repère où la rendre") end
-              if #click > 0 then t[#t + 1] = "|cff9a9a9a" .. table.concat(click, " · ") .. "|r" end
-              return t
-            end }
-        end
-      end
-    end
-  end
-  block(groups.open, "Disponibles maintenant")
-  block(groups.soon, "Ouvrent bientôt : prépare-toi")
-  block({ { a = set05 } }, "Set de donjon")
-  -- Un seul bouton pour tout déplier ou tout replier, selon ce qui est ouvert
-  toolButton(1, anyOpen and "Tout replier" or "Tout déplier", 100, function()
-    for _, a in ipairs(ns.ATTUNEMENTS) do hub.attOpen[a.key] = not anyOpen end
-    hub.attOpen[set05.key] = not anyOpen
-    ns:ShowHub("attune")
-  end)
-  hub.pageSub:SetText("Clique sur un accès pour ses étapes, puis sur une étape pour un repère. Clic droit : corriger ton statut.")
-  table.sort(todo, function(a, b) if a._k ~= b._k then return a._k > b._k end return a._n < b._n end)
-  ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Key_03", over = ns.FrEn("Donjons et raids ouverts", "Open dungeons and raids"),
-    title = string.format(ns.FrEn("%d accès sur %d", "%d accesses out of %d"), doneCount, shown), pct = shown > 0 and doneCount / shown * 100 or nil,
-    line = ns.FrEn("Clés et harmonisations", "Keys and attunements"),
-    stats = { { doneCount, ns.FrEn("terminés", "done"), doneCount > 0 and { 0.35, 1, 0.45 } or nil }, { started, ns.FrEn("en cours", "in progress") }, { math.max(0, shown - doneCount - started), ns.FrEn("à commencer", "to start") } },
-    rows = todo, none = ns.FrEn("Tu as tous les accès des instances ouvertes.", "You have every access for the open instances.") })
-  showRows(list, "Aucune harmonisation disponible pour l'instant.")
-end
+ns._AttPlaceText = attPlaceText -- (page des accès : HubAcces.lua)
 
 -- Fiche d'un personnage, en tuiles sous les cartes : à faire, raids, métiers et recharges, état, réputations, équipement
 local CHAR_REP = { "Détesté", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
@@ -2426,7 +2265,7 @@ end
 local function taskGo(v, t)
   if v.me then
     if not t.page or not ns.PageOn(t.page) then return nil end
-    return function() if t.att then hub.attOpen[t.att] = true end; ns:ShowHub(t.page) end
+    return function() if t.att then hub.attKey = t.att end; ns:ShowHub(t.page) end
   end
   if t.kind == "gear" and v.class and ns.PageOn("gear") then return function() ns.PlanAs(v.key, "bislist") end end
 end
@@ -3831,7 +3670,7 @@ function ns._InstPicks(list, states, star)
   if x then
     local key = states[x.zid].noAccess
     rows[#rows + 1] = { icon = "Interface\\Icons\\INV_Misc_Key_03", title = x.name, sub = ns.FrEn("Il te manque l'accès", "You still need the attunement"), right = ns.FrEn(n .. " pour toi", n .. " for you"), color = { 1, 0.45, 0.4 }, tip = "Clic : les étapes de l'accès",
-      go = function() hub.attOpen = type(hub.attOpen) == "table" and hub.attOpen or {}; hub.attOpen[key] = true; resetScroll(); ns:ShowHub("attune") end }
+      go = function() ns._OpenAccess(key) end }
   end
   n = 0
   for _, e in pairs(states) do n = n + (e.reals or 0) end

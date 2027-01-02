@@ -67,6 +67,7 @@ Auction.lua
 Guild.lua
 FamilierVitrine.lua
 HarmonisationsData.lua
+ArbreAccesData.lua
 GuildErrors.lua
 TrainerData.lua
 TrainerExtraData.lua
@@ -198,6 +199,7 @@ HubConfort.lua
 Suggestions.lua
 Recherche.lua
 HubPerso.lua
+HubAcces.lua
 DonjonCartesData.lua
 DonjonTrajet.lua
 DonjonCarte.lua

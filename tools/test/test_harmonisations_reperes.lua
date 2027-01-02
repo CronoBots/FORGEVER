@@ -38,21 +38,22 @@ local w = ns.AttuneQuest({ q = { 4242 } })
 local em, ex, ey = ns.InstanceEntrance(1584)
 check("dans un donjon : repère à l'entrée des Profondeurs", w.s and w.s.map == em and w.s.x == ex and w.s.inst ~= nil, w.s and w.s.map)
 
--- Page : l'étape 2 d'Onyxia, dépliée (chaîne commencée)
-ns:ShowHub("attune")
-local row
-for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data and r.data.key == "att:ony:2" then row = r end end
-check("étape affichée", row ~= nil)
-check("son niveau sous le titre", row and row.data.sub:find("niv. 54", 1, true) ~= nil, row and row.data.sub)
+-- Page : l'étape 2 d'Onyxia, celle du moment (chaîne commencée) : son départ s'y prend, sa fin s'y rend
+ns._OpenAccess("ony")
+local function case(i, kind) for _, f in ipairs(ns._AccessView.nodes) do if f._shown and f.n.i == i and f.n.kind == kind then return f end end end
+local take, ret = case(2, "take"), case(2, "ret")
+check("étape du moment en détail : prendre et rendre", take ~= nil and ret ~= nil and take.n.state == "now" and ret.n.state == "todo")
 local went = {}
 local GO = ns.GoTo
 ns.GoTo = function(m, x, y, label) went = { m, x, y, label }; return true end
-row._scripts.OnClick(row, "LeftButton")
+take._scripts.OnClick(take, "LeftButton")
 check("clic : repère au départ", went[1] == 1428 and math.abs(went[2] - 85.8) < 0.01, went[1])
-row._scripts.OnClick(row, "RightButton")
+take._scripts.OnClick(take, "RightButton")
 check("clic droit : repère où la rendre", went[1] == 1433, went[1])
+went = {}; ret._scripts.OnClick(ret, "LeftButton")
+check("case « Rendre » : clic, où la rendre", went[1] == 1433, went[1])
 ns.GoTo = GO
-local tip = table.concat(row.data.tipLines(), "\n")
+local tip = table.concat(ns._AccessTip(take.n), "\n")
 check("infobulle : niveau, objectif, départ et rendu", tip:find("Niveau 54 · dès le niveau 48", 1, true) and tip:find("Objectif :", 1, true)
   and tip:find("Départ :|r Helendis Riverhorn (Carte1428)", 1, true) and tip:find("À rendre :|r Magistrat Solomon (Carte1433)", 1, true) and true, tip)
 -- Interface en anglais : noms anglais

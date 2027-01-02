@@ -4426,7 +4426,7 @@ local function build()
   f.selKey, f.selData, f.detailOn, f.detailEmpty, f.thumb = false, false, false, false, false
   f.detailShown = false
   f.moving = false -- (déplacée dès l'appui : Réglages › Fenêtres FORGEVER)
-  f.attOpen = {} -- harmonisations : chaînes dépliées
+  f.attKey, f.attFold = false, {} -- accès aux raids : celui qu'on regarde, groupes repliés
   f.availWeek = 0 -- disponibilités : semaine affichée (0 = celle-ci)
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "content"

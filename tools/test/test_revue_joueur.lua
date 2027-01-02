@@ -24,7 +24,7 @@ check("à faire cette semaine : pas Onyxia", not ony and locked == 1 and #todo =
 ns:ShowHub("saves"); RunTimers()
 local d = find("save:249:" .. ns.charKey)
 check("page des raids : « Accès à faire », avec l'avancée", d and d.right == "Accès à faire" and tostring(d.right2):find("/", 1, true), d and d.right)
-if d and d.onClick then d.onClick(); check("clic : la chaîne d'accès s'ouvre", WFOHubFrame.page == "attune" and WFOHubFrame.attOpen.ony == true) else check("clic possible", false) end
+if d and d.onClick then d.onClick(); check("clic : la chaîne d'accès s'ouvre", WFOHubFrame.page == "attune" and WFOHubFrame.attKey == "ony") else check("clic possible", false) end
 local real = ns.AttOf
 ns.AttOf = function(r, k) if k == "ony" then return true end return real(r, k) end
 check("accès obtenu : Onyxia redevient à faire", ns:RaidLock(249) == nil)

@@ -84,6 +84,13 @@ for _, c in ipairs({ { "ForeverBaseNpc", "/src/corrections/Forever/generated/for
   setmetatable(keys, nil)
 end
 
+-- 99435 : seconde version de « La grande mascarade » (6403), lancée par l'écuyer Rowe quand Windsor n'est plus là ; même
+-- texte, même suite (Wowhead Forever, 02/01/2027)
+if quests[6403] and not quests[99435] then
+  local t = {}; for k, v in pairs(quests[6403]) do t[k] = v end
+  t[QK.startedBy] = { { 17804 } }; quests[99435] = t; QF[99435] = QF[6403]
+end
+
 -- Quêtes des harmonisations et du set de donjon : les numéros des « q = { … } » des deux fichiers, et ceux des tables
 -- du set de donjon (quêtes 8900 à 9100, selon la classe et le camp)
 local want, order = {}, {}
@@ -174,9 +181,9 @@ end
 -- Quêtes de la clé des égouts de Dalaran que QuestieDB n'a pas encore (20/12/2026) : niveaux, donneurs et positions de
 -- OneForAll - Forever 6.19.1 (GPL-3, Data/DungeonKeys.lua, d'après QuestieDB Forever), objectifs de Wowhead Forever
 local EXTRA = {
-  [92432] = [[{ 33, 30, "1424,48.3,60.0,Emissary Jacques", "1416,14.3,59.6,Image de l'archimage Modera~Image of Archmage Modera", "Allez voir l’image de l’archimage Modera près de la cité de Dalaran.", "Report to the Image of Archmage Modera near the City of Dalaran." }]],
-  [92458] = [[{ 33, 24, "1416,14.3,59.6,Image de l'archimage Modera~Image of Archmage Modera", "1416,14.3,59.6,Image de l'archimage Modera~Image of Archmage Modera", "Collectez le granule arcanique pour l’image de l’archimage Modera, près de la cité de Dalaran.", "Collect the Arcane Mote for the Image of Archmage Modera near the City of Dalaran." }]],
-  [96984] = [[{ 33, 24, "1416,14.3,59.6,Image de l'archimage Modera~Image of Archmage Modera", "1424,61.6,20.9,Magus Wordeen Voidglare", "Récupérez le granule arcanique pour le magus Wordeen Toisevide à Moulin-de-Tarren.", "Collect the Arcane Mote in the City of Dalaran for Magus Wordeen Voidglare in Tarren Mill." }]],
+  [92432] = [[{ 33, 30, "1424,48.3,60.0,Emissary Jacques", "1421,68.4,45.2,Image de l'archimage Modera~Image of Archmage Modera", "Allez voir l’image de l’archimage Modera près de la cité de Dalaran.", "Report to the Image of Archmage Modera near the City of Dalaran." }]],
+  [92458] = [[{ 33, 24, "1421,68.4,45.2,Image de l'archimage Modera~Image of Archmage Modera", "1421,68.4,45.2,Image de l'archimage Modera~Image of Archmage Modera", "Collectez le granule arcanique pour l’image de l’archimage Modera, près de la cité de Dalaran.", "Collect the Arcane Mote for the Image of Archmage Modera near the City of Dalaran." }]],
+  [96984] = [[{ 33, 24, "1421,68.4,45.2,Image de l'archimage Modera~Image of Archmage Modera", "1424,61.6,20.9,Magus Wordeen Voidglare", "Récupérez le granule arcanique pour le magus Wordeen Toisevide à Moulin-de-Tarren.", "Collect the Arcane Mote in the City of Dalaran for Magus Wordeen Voidglare in Tarren Mill." }]],
 }
 local have = {}
 for _, r in ipairs(rows) do have[tonumber(r:match("%[(%d+)%]"))] = true end

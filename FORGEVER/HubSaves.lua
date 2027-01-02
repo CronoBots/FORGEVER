@@ -53,7 +53,7 @@ PAGE_FUNCS.saves = function()
       local me = x.key == ns.charKey
       local lock = me and not s and ns:RaidLock(r.map) or nil -- (accès pas encore obtenu : le dire avant « Libre »)
       local steps = lock and lock.total > 0 and (lock.done .. " / " .. lock.total) or ""
-      local function goLock() hub.attOpen[lock.a.key] = true; ns:ShowHub("attune") end
+      local function goLock() ns._OpenAccess(lock.a.key) end
       if s and me then mine = mine + 1 end
       if me and not (s and (s.k or 0) > 0 and s.d >= s.k) and not (s and (s.k or 0) == 0) then
         todo[#todo + 1] = { icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", title = ns.RaidName(r), sub = s and string.format("%d boss vaincu%s sur %d", s.d, s.d > 1 and "s" or "", s.k) or lock and ns.FrEn("accès à finir d'abord", "finish its access first") or ns.FrEn("pas encore fait cette semaine", "not done yet this week"),

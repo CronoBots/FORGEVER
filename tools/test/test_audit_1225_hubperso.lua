@@ -54,7 +54,7 @@ check("objets à venir : le niveau où la pièce s'obtient", seen > 10 and #bad 
 check("objets à venir : dit que c'est lu dans les fichiers et peut changer", has(sub(), "fichiers du jeu") and has(sub(), "peuvent changer"), sub())
 
 -- Harmonisations : le niveau de la première étape
-local function att(key) for _, d in ipairs(rows()) do if d.key == "att:" .. key then return d end end end
+local function att(key) for _, e in ipairs(ns._AccessEntries()) do if e.key == key then return e end end end
 level(8); ns:ShowHub("attune")
 check("niveau 8 : la clé squelette dit le niveau de sa première quête", att("scholo") and has(att("scholo").sub, "dès le niveau 50"), att("scholo") and att("scholo").sub)
 check("niveau 8 : la clé de Stratholme, le niveau de son donjon", att("strat") and has(att("strat").sub, "dès le niveau " .. ns.INSTANCE_INFO[9020171][1]), att("strat") and att("strat").sub)

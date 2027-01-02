@@ -195,7 +195,7 @@ end
 ---------------------------------------------------------------------------
 local I = "Interface\\Icons\\"
 local function hub() return ns.HubEnv and ns.HubEnv.hub end
-local function openAccess(key) ns:ShowHub("attune"); if hub() and hub().attOpen then hub().attOpen[key] = true; ns:ShowHub("attune") end end
+local function openAccess(key) if ns._OpenAccess then ns._OpenAccess(key) else ns:ShowHub("attune") end end
 local function countOf(id) return num(call("OwnedCount", id)) or 0 end
 local function money(need) return { text = string.format(L("Réunis %s", "Gather %s"), ns.MoneyText(need)), done = gold() >= need, tip = gold() < need and (L("Il te manque : ", "You are short of: ") .. ns.MoneyText(need - gold())) or nil } end
 local function instName(zid) return ns.Tr(ask(ns.InstanceName, zid) or "?") end
@@ -325,15 +325,20 @@ local function accessOf(key)
   return type(set) == "table" and set.key == key and set or nil
 end
 -- Ce qu'il y a à faire pour une étape : { étapes, lieu }
-local function accessStep(x)
+local accessStep
+function accessStep(x)
   local st, out = x.step, {}
   local name = ns.Tr(ask(ns.AttStepName, st) or "?")
   local zid = st.inst
   local function inside(z) out[#out + 1] = G.group(z); out[#out + 1] = goStep(z) end
+  -- (un objet qui ne tombe qu'avec sa quête : la quête d'abord, et seulement elle)
+  if st.quest and not G.onQuest(st.quest) then
+    for _, a in ipairs(ns.ATTUNEMENTS) do for _, y in ipairs(call("AttuneSteps", a) or {}) do if y.q and y.q[1] == st.quest then return accessStep({ step = y }) end end end
+  end
   if st.item then
     zid = zid or zoneNamed(st.z)
     if zid then inside(zid) end
-    out[#out + 1] = { text = string.format(L("Obtiens : %s", "Get: %s"), name), item = st.item, where = st.z and ns.Tr(st.z) or nil, tip = st.how and ns.Tr(st.how) or nil }
+    out[#out + 1] = { text = string.format(L("Obtiens : %s", "Get: %s"), name), item = st.item, at = st.go and { map = st.go[1], x = st.go[2], y = st.go[3], label = name } or nil, where = st.z and ns.Tr(st.z) or nil, tip = st.how and ns.Tr(st.how) or nil }
   elseif st.rep then
     local _, _, cur, max = ask(ns._FactionProgress, st.rep[1])
     out[#out + 1] = { text = name, cur = num(cur), need = num(cur) and num(max) or nil, where = st.z and ns.Tr(st.z) or nil, tip = st.how and ns.Tr(st.how) or nil }
