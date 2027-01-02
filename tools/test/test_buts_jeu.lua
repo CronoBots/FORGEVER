@@ -134,6 +134,24 @@ do
   check("nom attendu enfin reçu : relu", REFRESH >= 1, REFRESH)
   G.remove("item", 721)
 end
+-- L'annonce nous a échappé (02/01/2027, « Objet en chargement… » resté à l'écran après un /reload) : le nom est relu seul
+do
+  local info, kept, reads = C_Item.GetItemInfo, ns.KeptItemName, 0
+  ns.KeptItemName = function(id) if id ~= 722 and id ~= 723 then return kept(id) end end
+  local away = { [722] = true, [723] = true }
+  C_Item.GetItemInfo = function(id) if away[id] then reads = reads + 1; return nil end if id == 722 then return "Nom enfin là" end return info(id) end
+  RunTimers(); G.add("item", 722); G.steps(goal(722))
+  check("nom pas encore là : en chargement", G.steps(goal(722)).title:find("chargement") ~= nil, G.steps(goal(722)).title)
+  away[722] = nil; REFRESH, DRAWS = 0, 0
+  for _ = 1, 4 do RunTimers() end
+  check("sans aucune annonce du jeu : relu et redessiné", REFRESH >= 1 and DRAWS >= 1 and G.steps(goal(722)).title:find("Nom enfin là") ~= nil, REFRESH .. " " .. DRAWS)
+  G.remove("item", 722)
+  G.add("item", 723); G.steps(goal(723)); for _ = 1, 30 do RunTimers() end
+  reads = 0; for _ = 1, 30 do RunTimers() end
+  check("nom qui ne vient jamais : on cesse de le relire", reads == 0, reads)
+  C_Item.GetItemInfo, ns.KeptItemName = info, kept
+  G.remove("item", 723)
+end
 -- Le combat commence entre l'évènement et la relecture
 REFRESH = 0
 FireEvent("BAG_UPDATE_DELAYED")

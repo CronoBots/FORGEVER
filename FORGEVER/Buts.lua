@@ -99,6 +99,25 @@ function G.forget() wornAt = -1e9; cache = {} end -- (tests, et après un change
 -- Nom, icône et qualité d'une pièce
 ---------------------------------------------------------------------------
 local waiting, asked = {}, {} -- noms attendus du jeu ; objets déjà demandés (une seule demande par objet et par session)
+-- L'annonce du jeu peut nous échapper (arrivée avant que les objectifs écoutent, juste après un /reload : « Objet en
+-- chargement… » restait à l'écran, 02/01/2027) : les noms attendus sont aussi relus, de plus en plus espacés, puis on cesse
+local LOOKS, looking = { 1, 1, 2, 4, 8, 15, 30 }, 0
+local function lookAgain()
+  if looking > 0 or not (C_Timer and C_Timer.After) then return end
+  local function look()
+    local came, left = false, false
+    for id in pairs(waiting) do
+      local name = ask((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
+      if ns.isStr(name) and name ~= "" then waiting[id] = nil; came = true else left = true end
+    end
+    if came then G.soon("NAMES") end
+    looking = looking + 1
+    if not left or not LOOKS[looking] then looking = 0 return end
+    C_Timer.After(LOOKS[looking], look)
+  end
+  looking = 1
+  C_Timer.After(LOOKS[1], look)
+end
 local function itemName(id)
   local name, _, q = ask((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
   local d = ns.DBItem and ns.DBItem(id)
@@ -106,6 +125,7 @@ local function itemName(id)
   if not asked[id] then
     asked[id], waiting[id] = true, true
     ask(C_Item and C_Item.RequestLoadItemDataByID, id)
+    lookAgain()
   end
   return fn("KeptItemName", id) or L("Objet en chargement…", "Loading item…"), d and d.q or 2
 end
@@ -711,9 +731,8 @@ local function soon(event, id, ok)
   end
   if event == "GET_ITEM_INFO_RECEIVED" then
     -- (le jeu charge des objets sans cesse : seul un nom que nous attendions compte, et seulement s'il est arrivé)
-    if not waiting[id] then return end
+    if not waiting[id] or ok == false then return end
     waiting[id] = nil
-    if ok == false then return end
   end
   if event == "PLAYER_REGEN_ENABLED" then
     if not late then return end

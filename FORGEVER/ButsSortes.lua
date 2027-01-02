@@ -292,6 +292,8 @@ function G.kinds.ench(g)
     return o
   end
   local pick = call("EnchantPick", x)
+  -- (un arcanum, un renfort : son nom est celui de son objet, attendu du jeu comme les autres)
+  for _, e in pairs({ pick or false, x.cur or false }) do if e and (e.item or 0) > 0 then G.itemName(e.item) end end
   if x.status == "ok" or not pick then
     local cur = x.cur or pick
     o.title = (cur and call("EnchantName", cur) or L("Enchantement", "Enchant")) .. " · " .. slotName(slot)
