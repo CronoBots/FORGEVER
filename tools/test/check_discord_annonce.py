@@ -184,6 +184,13 @@ rc, out = lancer(m)
 change = [json.loads(a[2])["content"] for a in m.appels if a[0] == "PATCH"]
 check("notes corrigées après l'annonce : rien n'est reposté, seuls les messages changés sont corrigés sur place",
       rc == 0 and not m.posts() and change == [msgs[i] for i, d in enumerate(corrige[1:]) if d["content"] != msgs[i]] and change, (change, out))
+# Notes raccourcies après l'annonce (02/01/2027, la 3.15.2) : les messages en trop s'en vont, les autres restent
+long = corrige + [dict(deja[-1], id=str(90 + i), content=f"- ancienne ligne {i}",
+                       timestamp=iso(parue + timedelta(minutes=50 + i))) for i in range(3)]
+m = Monde(parue=parue, salon=long)
+rc, out = lancer(m)
+check("notes raccourcies : les 3 messages en trop du bot effacés, rien d'autre, rien de reposté",
+      rc == 0 and not m.posts() and [a[1].split("/")[-1] for a in m.appels if a[0] == "DELETE"] == ["90", "91", "92"], out)
 m = Monde(parue=parue, salon=corrige[:3])
 rc, out = lancer(m)
 check("notes corrigées pendant une annonce interrompue : seule la suite est postée",
@@ -242,15 +249,17 @@ rc, out = lancer(m, argv=("3.10.0", "--essai"))
 check("--essai : montre l'annonce sans rien poster", rc == 0 and not m.posts() and "is out" in out
       and "Jeux de la guilde" in out, out)
 
-# Version très fournie (3.15.2) : les points forts, puis les titres seuls, aucun oublié ; une version ordinaire garde tout
+# Version très fournie (la 3.15.1, avec une limite plus basse : la 3.15.2 a été raccourcie le 02/01/2027) : les points forts, puis les titres seuls, aucun oublié ; une version ordinaire garde tout
 T = E.texte_annonce
-pleins, courts = T.assembler("3.15.2")[1], T.messages("3.15.2")[1]
+trop, T.TROP = T.TROP, 3
+pleins, courts = T.assembler("3.15.1")[1], T.messages("3.15.1")[1]
+T.TROP = trop
 L = T.LANGUES["fr"]
-_, _, autres = T.points(T.lire_version((T.ROOT / L["fichier"]).read_text(encoding="utf-8"), "3.15.2")[1], L)
+_, _, autres = T.points(T.lire_version((T.ROOT / L["fichier"]).read_text(encoding="utf-8"), "3.15.1")[1], L)
 n_titres = sum(len(v) for v in T.titres(autres).values())
 fr = "\n".join(courts[len(courts) // 2:])
 check("version très fournie : titres seuls, aucun oublié, peu de messages",
-      len(pleins) > T.TROP >= len(courts) and max(map(len, courts)) <= T.LIMITE and courts[-1].endswith(T.LIEN)
+      len(pleins) > 3 >= len(courts) and max(map(len, courts)) <= T.LIMITE and courts[-1].endswith(T.LIEN)
       and n_titres == sum(len(v) for v in autres.values()) and all(x in fr for v in T.titres(autres).values() for x in v),
       (len(pleins), len(courts)))
 check("version ordinaire : les notes entières", T.messages("3.15.1")[1] == T.assembler("3.15.1")[1])

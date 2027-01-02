@@ -127,6 +127,22 @@ def deja_postes(miens, msgs):
     return [suite[i] if i < len(suite) else None for i in range(len(msgs))]
 
 
+def en_trop(miens, msgs, deja):
+    """Messages du bot qui restent d'une annonce de cette version devenue plus courte (notes raccourcies) : tout ce qui
+    suit son titre anglais ou français, jusqu'au titre d'une autre version. Jamais pendant un premier envoi."""
+    if any(m is None for m in deja):
+        return []
+    titres = {c.splitlines()[0] for c in msgs if c.startswith("## ")}
+    gardes, dedans, trop = {m["id"] for m in deja}, False, []
+    for m in miens:
+        c = m.get("content") or ""
+        if c.startswith("## "):
+            dedans = c.splitlines()[0] in titres
+        if dedans and m["id"] not in gardes:
+            trop.append(m)
+    return trop
+
+
 def attendre(v, parue, dormir=time.sleep, horloge=None):
     """Attend que cfwidget montre la version, ou ATTENTE minutes après la release. Rend la raison du départ."""
     horloge = horloge or (lambda: datetime.now(timezone.utc))
@@ -198,6 +214,7 @@ def main(argv):
             print(f"{len(miens)} message(s) du bot effacé(s) pour être remplacés.")
             miens = []
         deja = deja_postes(miens, msgs)
+        trop = en_trop(miens, msgs, deja)
         if any(m is None for m in deja):
             print(f"Départ : {attendre(v, parue)}.")
         for i, contenu in enumerate(msgs, 1):
@@ -217,6 +234,10 @@ def main(argv):
             if not (msg.get("flags") or 0) & CROSSPOSTED:
                 requete(f"{API}/channels/{SALON}/messages/{msg['id']}/crosspost", auth, b"", "POST")
                 print(f"{nom} publié : il part aussi sur les serveurs qui suivent le salon.")
+        for m in trop:
+            requete(f"{API}/channels/{SALON}/messages/{m['id']}", auth, None, "DELETE")
+        if trop:
+            print(f"{len(trop)} message(s) en trop effacé(s) : les notes sont plus courtes.")
     except urllib.error.HTTPError as e:
         print(erreur_discord(e))
         return 1
