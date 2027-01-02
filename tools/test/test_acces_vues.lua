@@ -39,7 +39,9 @@ view("left")
 local function rows() local t = {}; for _, d in ipairs(hub.list or {}) do if d.title and d.onClick then t[#t + 1] = d end end return t end
 local l = rows()
 check("reste à faire : une ligne par accès pas fini", #l > 8, #l)
-local sorted = true; for i = 2, #l do if l[i].pct > l[i - 1].pct then sorted = false end end
+local sorted = true; for i = 2, #l do if l[i].rank < l[i - 1].rank or l[i].rank == l[i - 1].rank and l[i].pct > l[i - 1].pct then sorted = false end end
+local heads = {}; for _, d in ipairs(hub.list) do if d.header then heads[#heads + 1] = plain(d.header) end end
+check("rangé : en cours, à commencer, plus tard", heads[1]:find("En cours", 1, true) and heads[2]:find("À commencer", 1, true), table.concat(heads, ", "))
 check("le plus avancé d'abord", sorted and l[1].pct > 50, l[1] and l[1].title .. " " .. l[1].pct)
 check("chacun dit son étape", (function() for _, d in ipairs(l) do if not plain(d.sub):find("tape.- : ") then return false end end return true end)())
 l[1].onClick(); check("un clic ouvre ses étapes", hub.attView == "tree" and ns._AccessView._shown and not hub.scroll._shown)
@@ -86,13 +88,15 @@ PARTY = { { "Aldo", "Brise", "MAGE" }, { "Bera", "Tonne", "DRUID" } }
 RESULT = 11; view("group"); RunTimers()
 check("question retenue pendant un boss (messages suspendus)", #SENT >= 1)
 RESULT = 0; SENT = {}; RunTimers(); RunTimers()
-check("puis une seule question, au groupe", #SENT == 1 and SENT[1][1]:find("^1~Q~%d+$") and SENT[1][2] == "PARTY", #SENT)
+check("puis une seule question, au groupe", #SENT == 1 and SENT[1][1]:find("^1~Q~%d+~1$") and SENT[1][2] == "PARTY", #SENT)
+local function of(n) for _, x in ipairs(lines()) do if x.p.name:find("^" .. n) then return x end end end
+check("réponses attendues : « en attente », pas « pas de réponse »", of("Bera").note._text:find("En attente", 1, true) ~= nil, of("Bera").note._text)
+CLOCK = CLOCK + 5
 -- Aldo répond : sa réponse est écrite par le même code, avec ses accès à lui
 local steps = {}; for _, a in ipairs(ns.ATTUNEMENTS) do steps[a.key] = a.key == "ony" and 7 or 0 end
 local told = "1~A~000042~" .. ns.AttEncode({ attAuto = { brd = true }, attStep = steps })
 check("une réponse tient dans un message du jeu", #told < 255, #told)
 FireEvent("CHAT_MSG_ADDON", "WFOA", told, "PARTY", "Aldo Brise-Forever"); RunTimers()
-local function of(n) for _, x in ipairs(lines()) do if x.p.name:find("^" .. n) then return x end end end
 check("Aldo : fait et en cours", of("Aldo") and at(of("Aldo"), "brd") == "fait" and at(of("Aldo"), "ony") == "7/14", of("Aldo") and at(of("Aldo"), "ony"))
 check("Bera sans l'addon : dit, pas inventé", of("Bera") and not of("Bera").p.att and of("Bera").note._text:find("Pas de réponse", 1, true) ~= nil)
 check("toi aussi", of("Drakotan") and at(of("Drakotan"), "ony") == "fait")
@@ -103,6 +107,28 @@ RunTimers()
 check("trois questions : une réponse", #SENT == 1 and SENT[1][1]:find("^1~A~%d+~[01]+~[%d,]+$") ~= nil, #SENT)
 local att, st = SENT[1][1]:match("^1~A~%d+~([01]+)~([%d,]+)$")
 check("elle dit la vérité", ns.AttDecode(att).ony == true and ns.AttStepDecode(st).ony == 14 and ns.AttDecode(att).mc == false)
+-- Déjà répondu, rien de neuf : silence ; un accès de plus : redit ; un joueur qui arrive (première question) : redit
+SENT = {}; CLOCK = CLOCK + 60; FireEvent("CHAT_MSG_ADDON", "WFOA", "1~Q~000011~0", "PARTY", "Aldo Brise-Forever"); RunTimers()
+check("déjà dit, rien de changé : silence", #SENT == 0, #SENT)
+DONE[7761] = true; CLOCK = CLOCK + 60; FireEvent("CHAT_MSG_ADDON", "WFOA", "1~Q~000011~0", "PARTY", "Aldo Brise-Forever"); RunTimers()
+check("un accès de plus : redit", #SENT == 1, #SENT); DONE[7761] = nil
+SENT = {}; CLOCK = CLOCK + 60; FireEvent("CHAT_MSG_ADDON", "WFOA", "1~Q~000012~1", "PARTY", "Bera Tonne-Forever"); RunTimers()
+check("première question d'un joueur : redit", #SENT == 1 and SENT[1][1]:find("~A~", 1, true) ~= nil, #SENT)
+-- Ma vue rouverte aussitôt : rien à redemander ; un joueur de plus : une question, pour lui seul
+SENT = {}; view("group"); RunTimers(); check("vue rouverte : rien n'est redemandé", #SENT == 0, #SENT)
+CLOCK = CLOCK + 12; PARTY[3] = { "Cleo", "Vent", "ROGUE" }; view("group"); RunTimers()
+check("un joueur arrive : une question, seuls les nouveaux répondent", #SENT == 1 and SENT[1][1]:find("^1~Q~%d+~0$") ~= nil, #SENT); PARTY[3] = nil
+-- La case sous la souris
+view("group"); local ra = of("Aldo"); ra.GetLeft = function() return 0 end; ra.GetEffectiveScale = function() return 1 end
+local cx; function GetCursorPosition() return cx, 0 end
+local tip = {}; GameTooltip.AddLine = function(_, t) tip[#tip + 1] = plain(t) end; GameTooltip.AddDoubleLine = function(_, a, b) tip[#tip + 1] = plain(a) .. " : " .. plain(b) end
+for i, a in ipairs(T.cols) do if a.key == "ony" then cx = 244 + (i - 0.5) * T.cw end end
+ra._scripts.OnEnter(ra); check("une case : l'accès et l'avancée de ce joueur", tip[2] and tip[2]:find("Aldo.- : 7 / 14") ~= nil and T.col._shown, table.concat(tip, " | "))
+tip = {}; cx = 20; ra._scripts.OnUpdate(ra); check("le nom : tout son résumé", tip[1] and tip[1]:find("^Aldo") and not T.col._shown, tip[1])
+ra._scripts.OnLeave(ra)
+for i, h in ipairs(T.heads) do if h.a.key == "ony" then tip = {}; h._scripts.OnEnter(h); check("une colonne : à qui il manque", tip[3] and tip[3]:find("Aldo.- : 7 / 14") ~= nil, table.concat(tip, " | ")); h._scripts.OnLeave(h) end end
+cx = 244 + 0.5 * T.cw; ra._scripts.OnMouseUp(ra); check("clic sur une case : ses étapes", hub.attView == "tree" and hub.attKey == T.cols[1].key)
+view("group")
 -- Messages abîmés ou d'une autre version : ignorés
 for _, t in ipairs({ "", "1~A~7~", "1~A~7~01x~3", "2~A~7~01~3", "1~A~7~01~" .. ("9"):rep(200), "bla" }) do FireEvent("CHAT_MSG_ADDON", "WFOA", t, "PARTY", "Bera Tonne-Forever") end
 RunTimers(); check("messages abîmés : sans dégât", T._shown)
