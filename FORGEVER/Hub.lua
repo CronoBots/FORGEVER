@@ -3895,6 +3895,14 @@ function HX.fitTabRow(f)
   end
   local n = #f.tabRow
   if n == 0 then return end
+  -- « + » au bout : ajouter une fonction coupée (Fonctions.lua) ; rien quand tout est allumé
+  local more = not guildOnly() and ns:ConfortOn("addTab") and ns.FeaturesLeft and ns.FeaturesLeft() > 0
+  if more and not f.addTab then
+    f.addTab = makeButton(f.strip, "+", 26, 26, function() ns:ShowWelcome() end, "secondary")
+    f.addTab.tip = "Ajouter des fonctions"
+  end
+  if f.addTab then f.addTab:SetShown(more and true or false); f.addTab:Restyle() end
+  if more then W0 = W0 - 34 end
   -- (répartis sur toute la largeur, un écart égal entre deux noms)
   local gap = math.max(6, math.min(96, math.floor((W0 - sum) / n)))
   local x = 0
@@ -3906,6 +3914,7 @@ function HX.fitTabRow(f)
     if b.active then HX.glide(f, b, x, ws[i]) end
     x = x + ws[i] + gap
   end
+  if more then f.addTab:ClearAllPoints(); f.addTab:SetPoint("LEFT", f.strip, "TOPLEFT", x - gap + math.min(gap, 16), -HX.TAB_H / 2) end
   if not f.subject then f.glideOn = false end -- (Réglages : aucun onglet ouvert)
 end
 -- Le trait bleu glisse de l'onglet quitté à l'onglet ouvert
@@ -4450,7 +4459,7 @@ local function build()
   f.homeView, f.homeHere = false, false -- accueil (HubAccueil.lua)
   f.planTab = false -- Équipement : onglet de la moitié droite (HubPlan.lua)
   f.glideOn, f.glideT, f.glideX, f.glideW, f.shownKey = false, false, false, false, false -- (mouvements : trait des onglets, page montrée)
-  f.subject, f.tabButtons, f.tabRow, f.prevPage = false, {}, {}, false -- menu : sujet ouvert, onglets du haut ; page d'avant les Réglages
+  f.subject, f.tabButtons, f.tabRow, f.prevPage, f.addTab = false, {}, {}, false, false -- menu : sujet ouvert, onglets du haut ; page d'avant les Réglages
   f.craftViews, f.bankGrids = {}, {} -- page Métiers et quadrillage de banque : un cadre par côté de la fenêtre
   f.toolFirst, f.titleX = false, 0 -- premier bouton à gauche du titre (« ← Retour »), place de l'icône du titre
   f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes, f.gOpenT, f.gSpecAll, f.gRole = false, false, false, false, false, {}, false, false

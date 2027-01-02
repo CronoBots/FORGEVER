@@ -67,11 +67,11 @@ end
 -- Un module absent ne laisse pas de trou : ses lignes ne sont jamais définies. (test_plan_reglages : rien d'oublié)
 ns.CONFORT_PLAN = {
   general = {
-    { "Pour commencer", "setupGuide", "suggestedAll", "newFeatures", "discoverTips", "settingsPreview" },
+    { "Pour commencer", "features", "setupGuide", "suggestedAll", "newFeatures", "discoverTips", "settingsPreview" },
     { "Ce que tu utilises", "module:perso", "module:guild" },
     { "Page d'accueil", "homeNow", "homeLife", "homeClass", "homePet", "hubPins" },
     { "Apparence", "lang", "hubText", "accent", "colorSigns", "tabIcons", "hubAlpha", "fadeMoving", "hubMotion" },
-    { "Fenêtre FORGEVER", "hubLastPage", "hubHistory", "findNear", "hubPad", "dragInstant", "hubReset" },
+    { "Fenêtre FORGEVER", "hubLastPage", "hubHistory", "addTab", "findNear", "hubPad", "dragInstant", "hubReset" },
     { "Messages", "updateNotes", "versionNotice", "importSay" },
     { "Tes personnages", "charDetail" },
     { "Classement de tous les joueurs", "worldRank" },

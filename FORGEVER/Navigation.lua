@@ -277,10 +277,10 @@ function ns:ShowTour()
   if not bub then make() end
   step = 1; bub:Show(); draw()
 end
--- Première ouverture d'un nouveau joueur ; les réglages guidés passent d'abord
+-- Première ouverture d'un nouveau joueur ; la bienvenue et les réglages guidés passent d'abord
 function ns._TourMaybe()
   local guide = ns._SetupGuideWindow and ns._SetupGuideWindow()
-  if ns.db.setupGuideDue or (guide and guide:IsShown()) or (InCombatLockdown and InCombatLockdown()) then return end
+  if (WFOWelcomeFrame and WFOWelcomeFrame:IsShown()) or (guide and guide:IsShown()) or (InCombatLockdown and InCombatLockdown()) then return end
   ns:ShowTour()
 end
 ns._Tour = function() return bub, step end -- (tests)

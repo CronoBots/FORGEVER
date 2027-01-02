@@ -8,9 +8,9 @@ import notes
 fails = 0
 
 
-def refused(fr, en):
+def refused(fr, en, version="3.14.0"):
     try:
-        notes.check_groups("3.14.0", fr, en)
+        notes.check_groups(version, fr, en)
     except SystemExit:
         return True
     return False
@@ -38,6 +38,13 @@ check("commentaire sur une sous-puce : refusé", refused(*body("**Titre.** Phras
 check("carte et commentaire qui nomment deux réglages : refusés",
       refused(*body("**Titre.** Phrase. <!-- jeu: titre | phrase | icône | set:fishPools | rareAlert --> <!-- option: fishPools -->")))
 check("carte avec son réglage : acceptée", not refused(*body("**Titre.** Phrase. <!-- jeu: titre | phrase | icône | rares | rareAlert -->")))
+# Notes courtes, pour les versions après la 3.15.2 (02/01/2027)
+many = lambda n, l: tuple(t + l * n for t in ("### Nouveautés\n", "### New\n"))
+check("21 puces : refusées", refused(*many(21, "- **T.** Phrase.\n"), "99.0.0") and not refused(*many(20, "- **T.** Phrase.\n"), "99.0.0"))
+check("36 mots : refusés", refused(*many(1, "- " + "mot " * 36), "99.0.0") and not refused(*many(1, "- " + "mot " * 35), "99.0.0"))
+check("6 points forts : refusés", refused(*many(6, "- **T.** P. <!-- jeu: a | b -->\n"), "99.0.0"))
+check("sous-puce : refusée", refused(*many(1, "- **T.** P.\n  - détail\n"), "99.0.0"))
+check("les anciennes versions ne changent pas", not refused(*many(40, "- **T.** Phrase.\n"), "3.15.2"))
 
 # Les notes de la prochaine version (01/01/2027) passent les mêmes contrôles dès maintenant, pas le jour de la
 # publication : groupes, puces, réglages et points forts pareils dans les deux langues
@@ -48,7 +55,6 @@ def coming(name):
 fr, en = coming("prochaine.md"), coming("prochaine.en.md")
 if len(fr) > 1 or len(en) > 1:
     f, e = ("\n" + x[1].split("\n", 1)[1] if len(x) > 1 else "" for x in (fr, en))
-    check("prochaine version : notes prêtes dans les deux langues", not refused(f, e))
-    cards = [l for l in f.split("\n") if notes.CARD_RE.search(l)]
-    check("prochaine version : six points forts au plus", len(cards) <= 6)
+    check("prochaine version : notes prêtes dans les deux langues", not refused(f, e, "99.0.0"))
+    check("prochaine version : ses points forts en tête de la page", notes.in_short(f, "En bref").count("\n- ") >= 1)
 sys.exit(1 if fails else 0)

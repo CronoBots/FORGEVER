@@ -1,5 +1,5 @@
--- FORGEVER — Réglages guidés : quelques écrans pour choisir tes aides une à une. Ouverts une fois après la fenêtre de
--- bienvenue (première installation), puis quand tu veux (Réglages › Général, /wfo assistant). Déjà cochées :
+-- FORGEVER — Réglages guidés : quelques écrans pour choisir tes aides une à une, quand tu veux (Réglages › Général,
+-- /wfo assistant ; plus après la bienvenue depuis le 02/01/2027 : une seule fenêtre, Fonctions.lua). Déjà cochées :
 -- celles allumées d'office (ns.START_ON) ou par toi. Chaque case change le réglage tout de suite, le même que
 -- dans Réglages. Les aides d'une partie de l'addon que tu n'utilises pas (choix d'utilisation), ou qui ne concernent
 -- pas ce personnage (familier d'un non-chasseur), ne sont pas proposées.
@@ -95,7 +95,6 @@ end
 function ns:ShowSetupGuide()
   if InCombatLockdown and InCombatLockdown() then ns.Notice("Les réglages guidés s'ouvrent hors combat.") return end
   if not (ns.HubEnv and ns.ToolWindow and ns.ConfortRow) then return end
-  if ns.db then ns.db.setupGuideDue = nil end
   list = pages()
   if #list == 0 then ns.Notice("Aucune aide à régler pour ce que tu utilises.") return end
   if not win then build() end
@@ -104,13 +103,3 @@ function ns:ShowSetupGuide()
   redraw()
 end
 ns._SetupGuideWindow = function() return win end -- (tests)
-
--- Première installation : après le choix d'utilisation (Usage.lua pose setupGuideDue), une fois, un peu après la
--- connexion (le choix a pu demander de recharger l'interface)
-local ev = CreateFrame("Frame")
-ev:RegisterEvent("PLAYER_LOGIN")
-ev:SetScript("OnEvent", function()
-  if ns.db and ns.db.setupGuideDue and C_Timer then
-    C_Timer.After(6, function() if ns.db and ns.db.setupGuideDue then pcall(ns.ShowSetupGuide, ns) end end)
-  end
-end)

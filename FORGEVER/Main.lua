@@ -380,7 +380,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     pcall(ns.PruneSavedData, ns)
     -- Erreurs notées avant que la guilde soit prête : rapport au développeur une minute après la connexion
     C_Timer.After(60, function() pcall(ns.ReportPendingErrors, ns) end)
-    -- Premier lancement : fenêtre de bienvenue (Tout, Mon personnage, Guilde seulement)
+    -- Premier lancement : fenêtre de bienvenue, une carte par fonction (Fonctions.lua)
     C_Timer.After(6, function() pcall(ns.AskUsageMode, ns) end)
     -- Première connexion après une mise à jour : les nouveautés (décidé avant que la bienvenue note un choix)
     pcall(ns.CheckUpdateNotes, ns)
@@ -776,7 +776,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowHub("ah") -- le scan ne part que sur le bouton « Lire les prix »
   elseif cmd == "guilde" or cmd == "guild" then
     ns:ShowHub("guild")
-  elseif cmd == "bienvenue" or cmd == "choix" then
+  elseif cmd == "bienvenue" or cmd == "choix" or cmd == "fonctions" or cmd == "features" then -- (Fonctions.lua)
     ns:ShowWelcome()
   elseif cmd == "sortie" then
     ns:GuildCreateEvent(rest)

@@ -114,7 +114,9 @@ do
     ns.UPDATE_NOTES = { { v = "99.0", fr = fr, en = fr } }
     local has = {}
     for _, k in ipairs(ns._NewKeys()) do has[k] = (has[k] or 0) + 1 end
-    check("« Tout allumer » : les réglages des notes, une fois chacun", has.questFaces == 1 and has.goals == 1 and has.arrowPath == 1)
+    local each, named = true, 0
+    for _, it in ipairs(fr) do if it.k then named = named + 1; each = each and has[it.k] == 1 end end
+    check("« Tout allumer » : les réglages des notes, une fois chacun", each and named >= 1, named)
     ns.UPDATE_NOTES = {}
     check("sans note : la liste d'avant", ns._NewKeys() == ns.NEW_FEATURES)
     ns.UPDATE_NOTES = keep

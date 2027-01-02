@@ -77,6 +77,8 @@ ns.ConfortDefine("general", "Apparence", {
   { key = "hubHistory", def = true, label = "Boutons Précédent et Suivant", desc = "En haut à droite : revenir à la page d'avant, puis repartir.",
     changed = function() if ns._HubLook then ns._HubLook(true) end end },
   { key = "hubMouseNav", parent = "hubHistory", def = true, label = "Aussi avec les boutons latéraux de la souris", desc = "Souris sur la fenêtre, hors combat : le bouton arrière revient à la page d'avant, le bouton avant repart." },
+  { key = "addTab", def = true, label = "Bouton « + » au bout du menu", desc = "Là seulement quand il reste des fonctions à ajouter.",
+    changed = function() if hub and hub.topNav then ns._BuildNav(hub); ns:RebuildHub() end end },
   { key = "hubPins", def = true, label = "Pages épinglées", desc = "Une étoile à côté du titre : la page passe en tête des cartes de l'accueil. Cinq au plus.",
     changed = function() if ns._HubLook then ns._HubLook(true) end end },
   { key = "hubLastPage", def = false, label = "Rouvrir sur la dernière page", desc = "Après une reconnexion, la fenêtre reprend là où tu l'avais laissée." },
@@ -131,12 +133,16 @@ local function moduleRow(m, page)
       if not on or (page and (ns.db.hiddenPages or {})[page]) then return false end
       return page ~= "achievements" or not ns.ConfortRow("achievements") or ns:Confort("achievements") == true
     end,
-    set = function(v)
+    -- (sans rien demander : « Tes fonctions » en change plusieurs, puis recharge une fois)
+    apply = function(v)
       if v and page then hidePage(page, false) end
       -- (hauts faits : leur réglage part avec, coupé au départ pour un nouveau joueur)
       if v and page == "achievements" and ns.ConfortRow("achievements") and ns:Confort("achievements") ~= true then ns:SetConfort("achievements", true) end
       ns.SetModuleEnabled(m.name, v)
       redrawNav()
+    end,
+    set = function(v)
+      ns.ConfortRow("addon:" .. m.name).apply(v)
       local _, _, loaded = ns.ModuleState(m.name)
       if loaded ~= (v and true or false) and ns.AskReload then ns.AskReload(ns.Tr(m.label) .. (v and ns.FrEn(" : allumé", ": on") or ns.FrEn(" : coupé", ": off"))) end
     end,
@@ -269,6 +275,9 @@ ns.ConfortDefine("general", "Allumer d'un clic", {
         ns.FrEn("Toutes les nouveautés sont déjà allumées.", "All new features are already on."),
         ns.FrEn("%d nouveauté allumée. Elle se coupe dans Réglages.", "%d new feature turned on. It can be turned off in Settings."))
     end },
+  { key = "features", kind = "action", button = "Choisir…", label = "Tes fonctions",
+    desc = "Une carte par partie de l'addon : ajoute ou retire d'un clic.",
+    run = function() if ns.ShowWelcome then ns:ShowWelcome() end end },
   { key = "setupGuide", kind = "action", button = "Ouvrir", label = "Réglages guidés",
     desc = "Quelques écrans pour choisir tes aides une à une.",
     run = function() if ns.ShowSetupGuide then ns:ShowSetupGuide() end end },
@@ -540,7 +549,7 @@ ns.DISCOVER = DISCOVER
 local GUIDE_ROW = { key = "discover:guide", kind = "action", button = "Ouvrir", label = "Réglages guidés",
   desc = "Quelques écrans pour choisir tes aides une à une.", run = function() if ns.ShowSetupGuide then ns:ShowSetupGuide() end end }
 local function discoverRows()
-  local out = { GUIDE_ROW }
+  local out = { ns.ConfortRow("features"), GUIDE_ROW }
   for _, grp in ipairs(DISCOVER) do
     local first = true
     for _, k in ipairs(grp.keys) do

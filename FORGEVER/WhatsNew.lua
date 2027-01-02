@@ -126,6 +126,7 @@ local layout
 -- cette partie de l'addon ne tourne pas (choix d'utilisation) ou si le réglage ne concerne pas ce personnage.
 local function opener(o)
   if not ns.isStr(o) or o == "" then return nil end
+  if o == "features" then return ns.ShowWelcome and function() ns:ShowWelcome() end end -- (« Tes fonctions », Fonctions.lua)
   local key = o:match("^set:(.+)$")
   if key then
     local r = ns.ConfortRow and ns.ConfortRow(key)

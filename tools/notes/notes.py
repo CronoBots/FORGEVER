@@ -12,7 +12,7 @@ Chaque version a les mêmes notes dans les deux langues. Depuis la 3.9.5 elles s
 Points forts de la fenêtre en jeu : une puce suivie d'un commentaire, invisible sur CurseForge et GitHub,
     - **Guilde : Carte.** Nouvel onglet… <!-- jeu: Carte de la guilde | Tes guildiens en ligne sur la carte. | INV_Misc_Map_01 -->
 (en anglais « game: » ; titre court | une phrase | nom d’une icône du jeu, ou « logo » pour le logo de l'addon
-| page que le bouton « Ouvrir » de la carte affiche, facultative : « ah », « g:map », « set:<réglage> »…)
+| page que le bouton « Ouvrir » de la carte affiche, facultative : « ah », « g:map », « set:<réglage> », « features »…)
 devient une carte : icône, titre court, une phrase. Les autres puces ne montrent que leur titre (le gras), le détail
 au survol. Mêmes puces en points forts dans les deux langues.
 
@@ -35,6 +35,9 @@ GROUPS = {"fr": ["Important", "Nouveautés", "Améliorations", "Corrections"],
           "en": ["Important", "New", "Improvements", "Fixes"]}
 IN_GAME_FROM = (3, 9, 4)   # premières notes gardées dans l'addon
 IN_GAME_MAX = 17           # versions gardées dans l'addon (la fenêtre en jeu laisse relire les anciennes)
+# Notes courtes (02/01/2027, un joueur sur la 3.15.2 et ses 116 puces : « flemme de tout lire, c'est mastoc »)
+SHORT_AFTER = (3, 15, 2)   # les versions d'après
+MAX_CARDS, MAX_BULLETS, MAX_WORDS = 5, 20, 35   # points forts, puces (sans « Important »), mots par puce
 MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
              "November", "December"]
 MONTHS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
@@ -113,8 +116,42 @@ def check_groups(v, fr, en):
                 if "<!--" in rest or "-->" in rest:
                     fail(f"{v} ({lang}) : commentaire non reconnu, ou ailleurs que sur une puce : {line[:80]}")
         shape[lang] = s
+    if vkey(v) > SHORT_AFTER:
+        check_short(v, fr, "fr")
+        check_short(v, en, "en")
     if shape["fr"] != shape["en"]:
         fail(f"{v} : les notes françaises et anglaises n'ont pas les mêmes groupes, puces et points forts")
+
+
+def check_short(v, body, lang):
+    """Refuse des notes trop longues : elles doivent se lire en une minute."""
+    group, cards, bullets = "", 0, 0
+    for line in body.split("\n"):
+        if line.startswith("### "):
+            group = line[4:].strip()
+        elif line.startswith("- "):
+            cards += 1 if CARD_RE.search(line) else 0
+            bullets += 0 if group == "Important" else 1
+            n = len(re.findall(r"\w[\w'’-]*", OPT_RE.sub("", CARD_RE.sub("", line))))
+            if n > MAX_WORDS:
+                fail(f"{v} ({lang}) : puce de {n} mots, {MAX_WORDS} au plus : {line[:70]}")
+        elif re.match(r"\s+\S", line):
+            fail(f"{v} ({lang}) : pas de sous-puce dans les notes courtes : {line.strip()[:70]}")
+    if cards > MAX_CARDS:
+        fail(f"{v} ({lang}) : {cards} points forts, {MAX_CARDS} au plus")
+    if bullets > MAX_BULLETS:
+        fail(f"{v} ({lang}) : {bullets} puces, {MAX_BULLETS} au plus : regroupe les petites")
+
+
+def in_short(body, title):
+    """Les points forts en tête des notes : leur titre court et leur phrase, avant le détail."""
+    out = []
+    for line in body.split("\n"):
+        m = CARD_RE.search(line)
+        if m:
+            p = [x.strip() for x in m.group(1).split("|")]
+            out.append(f"- **{p[0]}**: {p[1]}" if title == "In short" else f"- **{p[0]}** : {p[1]}")
+    return f"### {title}\n" + "\n".join(out) + "\n\n" if out else ""
 
 
 def both(v):
@@ -133,6 +170,8 @@ def release(v, date):
     fr, en = both(v)
     d = datetime.date.fromisoformat(date) if date else datetime.date.today()
     page = read(TEMPLATE)
+    if vkey(v) > SHORT_AFTER:
+        en, fr = in_short(en, "In short") + en, in_short(fr, "En bref") + fr
     en, fr = CARD_RE.sub("", en), CARD_RE.sub("", fr)   # points forts de la fenêtre en jeu : pas sur CurseForge
     en, fr = OPT_RE.sub("", en), OPT_RE.sub("", fr)
     for k, val in {"version": v, "game": game_version(), "en": en, "fr": fr,

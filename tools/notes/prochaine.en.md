@@ -1,10 +1,24 @@
-<!-- Notes of the next version, ready: at release time, paste this section at the top of CHANGELOG.en.md (French twin: prochaine.md), then empty this file. -->
-- **Raid attunements as a tree**: every key and attunement reads at a glance, step by step. Green is done, gold is what to do now. Click a step to be led there, and see how far your guild is.
-- **Mallet of Zul'Farrak**: its two steps join the attunement page, so you can summon Gahz'rilla.
-- **Fixed steps**: Scholomance shows your faction's quests, Axtroz comes after the other three skulls, and the Dalaran Sewer Key leads to the right place.
-- **Dungeon quests, full chains**: every quest to do first now shows in order, even when several are needed at once. Optional quests leading there are named too.
-- **One button to guide you**: “Track” puts the goal under your quests and starts the arrow. For a single place, it is “Take me there”. Track a dungeon from its quests and you pick them up one by one, then go to the entrance.
-- **Attunements: left to do, characters, group**: see what is left, most advanced first, then the attunements of all your characters and of your group. In a group, those who have FORGEVER see yours too; you can turn it off in Settings › Dungeons and raids.
-- **Attunements your way**: hide the ones you do not care about, and prepare the announcement of a finished one to your guild in one click.
-- **Class quests**: five more chains, Sword of Mourning (paladin), Eye of Bhossca and Ravenholdt (rogue), Polymorph: Pig (mage) and Orb of Soran'ruk (warlock). The Kor Gem joins the Horde paladin chain.
-- **Every page looked over**: at the auction house, your upgrades now come before the recipes, and each group folds. On-screen messages no longer cover the menu, and hated reputations are no longer suggested.
+<!-- Notes of the next version, ready: at release time, paste this section at the top of CHANGELOG.en.md (French twin: prochaine.md), then empty this file. Short: 5 highlights, 20 bullets, 35 words per bullet at most; checked by notes.py. -->
+
+## next
+### Important
+- **After this update, fully exit and restart the game.** A /reload is not enough.
+
+### New
+- **Your features, as cards.** Keep what you need, turn off the rest: what you turn off is not loaded. Your current choices do not change. <!-- game: Keep what you need | One card per part of the addon, to add or remove with a click. | INV_Misc_Gear_01 | features -->
+- **Raid attunements as a tree.** Every key reads step by step: green is done, gold is what to do now. Click a step to be led there. <!-- game: Raid attunements | Every key, step by step, and how far your guild is. | INV_Misc_Key_03 | attune -->
+- **One button to guide you.** “Track” puts the goal under your quests and starts the arrow. For a single place, it is “Take me there”. <!-- game: One button to guide you | “Track” notes the goal and starts the arrow. | Ability_Tracking -->
+- **Attunements of your group and characters.** See what each one has left. In a group, those who have FORGEVER see yours too. <!-- option: accessShare -->
+- **“+” button in the menu.** It opens your features, and goes away when everything is on. <!-- option: addTab -->
+- **Class quests.** Five more chains for paladin, rogue, mage and warlock.
+
+### Improvements
+- **Shorter first steps.** On a new install, one screen instead of seven.
+- **Complete dungeon quests.** Every quest to do first shows in order, with the optional ones leading there.
+- **Attunements your way.** Hide the ones you do not care about, and prepare the guild announcement in one click.
+- **Auction house.** Your upgrades come before the recipes, and each group folds.
+
+### Fixes
+- **Attunement steps.** Scholomance, Axtroz, the Dalaran Sewer Key and the Mallet of Zul'Farrak are in the right place.
+- **On-screen messages.** They no longer cover the menu.
+- **Reputations.** Hated factions are no longer suggested.

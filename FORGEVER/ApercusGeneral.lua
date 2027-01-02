@@ -140,6 +140,11 @@ P("findNear", function()
     caption = L("Une lettre changée, en trop, en moins, ou deux lettres inversées.", "One letter changed, added, missing, or two letters swapped.") }
 end)
 -- Navigation.lua (étoile dorée au bout du titre, HX.pins) ; HubAccueil.lua, wantCards : la carte « Page épinglée »
+P("addTab", function()
+  return { kind = "list", title = L("Guilde", "Guild") .. "   |cffffd100[+]|r", rows = {
+    { text = L("Un clic : tes fonctions, en cartes", "One click: your features, as cards") },
+    { text = soft(L("Le bouton disparaît quand tout est allumé.", "The button goes away when everything is on.")) } } }
+end)
 P("hubPins", function()
   local star = "|TInterface\\AddOns\\" .. tostring(ADDON) .. "\\Media\\mark_star:14:14:0:0:16:16:0:16:0:16:255:209:64|t"
   return { kind = "list", title = L("Améliorations", "Upgrades") .. "  " .. star, rows = {

@@ -56,6 +56,7 @@ local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule 
   buffAsk = true, -- (buffs des autres joueurs : demandé par le joueur le 30/12/2026, sous « Rappel de tes buffs » ; rien sans groupe ni instance)
   safeStop = true, -- (une aide en panne s'arrête seule après cinq erreurs : une protection, rien de plus à l'écran ; lot du 30/12/2026)
   findNear = true, -- (la recherche de la grande fenêtre pardonne une faute de frappe : rien de plus à l'écran, lot du 30/12/2026)
+  addTab = true, -- (le « + » du menu : dans la grande fenêtre, seulement s'il reste une fonction à ajouter ; 02/01/2027)
   hubHistory = true, hubPins = true, hubRecent = true, itemCompare = true, -- (boutons dans la grande fenêtre seulement, demandés le 22/12/2026)
   deLearn = true, -- (apprendre de ses désenchantements : silencieux, rien d'envoyé, rien de plus à l'écran ; accord du 24/12/2026)
   hubMotion = true, -- (allure de la grande fenêtre, demandée le 22/12/2026 : rien de plus à l'écran)

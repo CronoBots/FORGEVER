@@ -11,7 +11,10 @@ ns.db.usageMode = "all"
 local E = ns.HubEnv
 local HX = E.HX
 
--- Visite : une fois, à la première ouverture d'un nouveau joueur
+-- Visite : une fois, à la première ouverture d'un nouveau joueur ; la bienvenue d'abord (02/01/2027)
+ns:ShowHub("home"); RunTimers()
+check("bienvenue encore ouverte : pas de visite par-dessus", not (ns._Tour() and ns._Tour():IsShown()) and not ns.db.tourDone)
+WFOHubFrame:Hide(); WFOWelcomeFrame:Hide()
 ns:ShowHub("home"); RunTimers()
 local bub, st = ns._Tour()
 check("nouveau joueur : la visite s'ouvre à la première ouverture", bub and bub:IsShown() and st == 1)

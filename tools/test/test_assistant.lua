@@ -1,5 +1,5 @@
--- Réglages guidés (Assistant.lua) : après la fenêtre de bienvenue d'une nouvelle installation, quelques écrans pour
--- choisir ses aides ; rien n'est coché d'avance, chaque case allume le vrai réglage ; Retour, Suivant, Terminer ;
+-- Réglages guidés (Assistant.lua) : quelques écrans pour choisir ses aides, à la demande (plus après la bienvenue
+-- depuis le 02/01/2027, test_fonctions.lua) ; rien n'est coché d'avance, chaque case allume le vrai réglage ; Retour, Suivant, Terminer ;
 -- aussi dans Réglages et par /wfo assistant ; jamais en combat
 dofile("tools/test/wowmock.lua")
 local fails = 0
@@ -22,13 +22,13 @@ local function shown() return win() and win()._shown or false end
 local function rows() local out = {}; for _, r in ipairs(win().rows) do if r._shown ~= false then out[#out + 1] = r end end return out end
 local function click(b) b._scripts.OnClick(b) end
 
--- Nouvelle installation : bienvenue, choix « Tout » (pas de rechargement) → les réglages guidés suivent
+-- Nouvelle installation : la bienvenue seule ; les réglages guidés s'ouvrent à la demande
 login(nil)
 check("nouvelle installation : bienvenue", WFOWelcomeFrame and WFOWelcomeFrame._shown)
-check("pas encore de réglages guidés", not shown())
 ns:SetUsageMode("all"); RunTimers()
-check("après le choix : réglages guidés ouverts, étape 1", shown() and tostring(win().step._text):find("1", 1, true) ~= nil, win() and win().step._text)
-check("une seule fois : plus rien à ouvrir au prochain lancement", WFO_DB.setupGuideDue == nil)
+check("après le choix : pas de réglages guidés derrière", not shown())
+ns:ShowSetupGuide(); RunTimers()
+check("ouverts à la demande, étape 1", shown() and tostring(win().step._text):find("1", 1, true) ~= nil, win() and win().step._text)
 local r1 = rows()
 check("six aides sur l'écran, aucune cochée d'avance", #r1 == 6 and (function()
   for _, r in ipairs(r1) do if r.check._texture ~= "Interface\\Buttons\\UI-CheckBox-Up" then return false end end
@@ -82,21 +82,6 @@ for _, r in ipairs(rows()) do keys[#keys + 1] = r.x.key end
 check("mage : pas de rappel du familier", table.concat(keys, " "):find("petAlert", 1, true) == nil, table.concat(keys, " "))
 win():Hide()
 PLAYER.class = "HUNTER"
-
--- Un choix qui recharge l'interface : les réglages guidés s'ouvrent après le rechargement, une fois
-login(nil)
-ns:SetUsageMode("guild"); RunTimers()
-check("choix « Guilde » : rechargement demandé, pas encore de réglages guidés", not shown() and WFO_DB.setupGuideDue == true)
-local db = WFO_DB
-login(db); RunTimers()
-check("après le rechargement : réglages guidés ouverts", shown())
-win():Hide()
-login(db); RunTimers()
-check("lancement suivant : plus rien", not shown())
-
--- Un ancien joueur : rien ne s'ouvre tout seul
-login({ usageMode = "all", notesSeen = "3.9.10" }); RunTimers()
-check("ancien joueur : pas de réglages guidés tout seuls", not shown())
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)"); os.exit(1) end
 print("RÉGLAGES GUIDÉS OK")
