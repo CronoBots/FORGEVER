@@ -203,7 +203,12 @@ def main(argv):
         for i, contenu in enumerate(msgs, 1):
             nom = f"{i}/{len(msgs)} « {resume(contenu)} »"
             msg = deja[i - 1]
-            if msg is not None:
+            if msg is not None and msg.get("content") != contenu:
+                # Notes corrigées après l'envoi : le message est modifié sur place (les serveurs qui suivent le voient aussi)
+                msg = requete(f"{API}/channels/{SALON}/messages/{msg['id']}", {**auth, "Content-Type": "application/json"},
+                              json.dumps({"content": contenu, "allowed_mentions": {"parse": []}}).encode(), "PATCH")
+                print(f"{nom} corrigé dans #announcements.")
+            elif msg is not None:
                 print(f"{nom} est déjà dans #announcements.")
             else:
                 msg = requete(f"{API}/channels/{SALON}/messages", {**auth, "Content-Type": "application/json"},

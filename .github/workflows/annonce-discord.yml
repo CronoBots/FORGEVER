@@ -10,6 +10,10 @@ on:
   workflow_run:
     workflows: ["Publication CurseForge"]
     types: [completed]
+  # Notes corrigées après coup : les messages déjà postés et la release GitHub sont corrigés sur place
+  push:
+    branches: [main]
+    paths: ["CHANGELOG.md", "CHANGELOG.en.md"]
   workflow_dispatch:
     inputs:
       version:
@@ -33,6 +37,7 @@ jobs:
     # Jamais pour une demande de fusion ni pour une copie du dépôt : ce passage exécute le script du commit avec le jeton du bot
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push' ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event != 'pull_request' &&
       github.event.workflow_run.event != 'pull_request_target' &&
@@ -58,3 +63,21 @@ jobs:
           VERSION: ${{ inputs.version }}
           REMPLACER: ${{ inputs.remplacer && '--remplacer' || '' }}
         run: python3 -X utf8 tools/discord/envoyer_annonce.py $VERSION $REMPLACER
+
+  notes-github:
+    # Les notes de la release GitHub suivent le journal corrigé (version du .toc ; rien si elle n'est pas encore parue)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v5
+      - name: Corriger les notes de la release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' FORGEVER/FORGEVER.toc | tr -d '\r')
+          parue=$(gh release view "v$v" --json publishedAt --jq .publishedAt 2>/dev/null) || { echo "v$v pas encore parue : rien à corriger."; exit 0; }
+          python3 tools/notes/notes.py release --date "$(TZ=Europe/Paris date -d "$parue" +%F)" > /tmp/notes.md
+          gh release edit "v$v" --notes-file /tmp/notes.md

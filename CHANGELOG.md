@@ -7,7 +7,6 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon a de nouveaux fichiers et de nouveaux modules.
 
 ### Nouveautés
-- **FORGEVER a sa page web.** Captures, fonctions, installation et réponses aux questions, en six langues (français, anglais, allemand, espagnol, portugais, russe) : cronobots.github.io/FORGEVER
 - **Talent à prendre.** À chaque point de talent gagné, un mot discret te dit lequel prendre d'après ton plan ou le build que tu suis. Il attend la fin du combat. À allumer dans Réglages › Ta classe. <!-- option: talentPlanNext -->
 - **Enchère dépassée.** Un mot à l'écran, avec l'objet et ta mise, quand un autre joueur passe devant toi à l'hôtel des ventes. À allumer dans Réglages › Hôtel des ventes. <!-- option: ahOutbid -->
 - **Quêtes du groupe sur les monstres.** Survole un monstre : sous la quête qui le demande, tu vois où en est chaque membre du groupe qui a FORGEVER. Hors des donjons. À allumer dans Réglages › Quêtes. <!-- option: questGroupTip -->

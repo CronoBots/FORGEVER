@@ -66,6 +66,8 @@ class Monde:
         if url.endswith("/messages") and method == "POST":
             self.n += 1
             return {"id": str(self.n), "flags": 0, "author": {"id": BOT, "bot": True}, "content": json.loads(data)["content"]}
+        if method == "PATCH":  # message corrigé sur place
+            return {"id": url.split("/")[-1], "flags": 1, "content": json.loads(data)["content"]}
         raise AssertionError("appel inattendu " + url)
 
     def posts(self):
@@ -179,7 +181,9 @@ corrige = [dict(d, content=d["content"] + "\n- ligne d'avant la correction") if 
            for i, d in enumerate(deja)]
 m = Monde(parue=parue, salon=corrige)
 rc, out = lancer(m)
-check("notes corrigées après l'annonce : rien n'est reposté", rc == 0 and not m.posts(), out)
+change = [json.loads(a[2])["content"] for a in m.appels if a[0] == "PATCH"]
+check("notes corrigées après l'annonce : rien n'est reposté, seuls les messages changés sont corrigés sur place",
+      rc == 0 and not m.posts() and change == [msgs[i] for i, d in enumerate(corrige[1:]) if d["content"] != msgs[i]] and change, (change, out))
 m = Monde(parue=parue, salon=corrige[:3])
 rc, out = lancer(m)
 check("notes corrigées pendant une annonce interrompue : seule la suite est postée",
