@@ -176,6 +176,7 @@ do
   ns.MarkLanding(); check(#took == 0, "rien ne part tout seul")
   local _, g = lit(); g.tag:GetScript("OnClick")(g.tag); check(#took == 1 and took[1] == 2, "un clic sur l'étiquette : ce vol-là", took[1])
   local over = 0; _G.TaxiButton2:SetScript("OnEnter", function() over = over + 1 end); g.tag:GetScript("OnEnter")(g.tag)
+  check(g.tag:GetHeight() == nil or not rawget(g.tag, "go"), "deux lignes, comme la première étiquette")
   check(over == 1, "au survol : l'infobulle du point (prix, tracé)", over); _G.TaxiButton2:SetScript("OnEnter", nil)
 end
 -- 7) L'infobulle du jeu dit pourquoi, sur ce point seulement

@@ -286,6 +286,8 @@ ns._FlightGoal = flightGoal
 -- Le repère (refait le 02/01/2027, « on ne voit même pas où cliquer » : une lueur jaune se perdait sur la carte jaune, et
 -- l'étiquette cachait les points voisins) : une pastille sombre cerclée d'or sous l'icône du jeu, une flèche qui la montre,
 -- et une étiquette posée là où elle ne cache aucun point. Cliquer l'étiquette, c'est cliquer le point.
+-- L'étiquette garde son premier style (« j'aime mieux le style de l'ancienne étiquette ») : deux lignes, cadre du jeu.
+local TAG_H = 38
 local DISC = "Interface\\AddOns\\FORGEVER\\Media\\circle"
 local function buildLanding(map)
   local f = CreateFrame("Frame", "FORGEVERVolConseille", map)
@@ -305,10 +307,9 @@ local function buildLanding(map)
     a.bob = g
   end
   local t = CreateFrame("Button", nil, f, "TooltipBackdropTemplate")
-  t:SetHeight(54); f.tag = t
-  t.name = t:CreateFontString(nil, "OVERLAY", "GameFontNormal"); t.name:SetPoint("TOP", 0, -7)
+  t:SetHeight(TAG_H); f.tag = t
+  t.name = t:CreateFontString(nil, "OVERLAY", "GameFontNormal"); t.name:SetPoint("TOP", 0, -6)
   t.sub = t:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); t.sub:SetPoint("TOP", t.name, "BOTTOM", 0, -2)
-  t.go = t:CreateFontString(nil, "OVERLAY", "GameFontGreenSmall"); t.go:SetPoint("TOP", t.sub, "BOTTOM", 0, -3)
   t.lit = t:CreateTexture(nil, "HIGHLIGHT"); t.lit:SetPoint("TOPLEFT", 4, -4); t.lit:SetPoint("BOTTOMRIGHT", -4, 4); t.lit:SetColorTexture(1, 0.82, 0.1, 0.16)
   -- (ton clic, et lui seul : la demande est celle du bouton du jeu)
   t:RegisterForClicks("LeftButtonUp")
@@ -321,7 +322,12 @@ local function buildLanding(map)
       if fn then pcall(fn, b) end
     end
   end
-  t:SetScript("OnEnter", pass("OnEnter")); t:SetScript("OnLeave", pass("OnLeave"))
+  local enter = pass("OnEnter")
+  t:SetScript("OnEnter", function()
+    enter()
+    if GameTooltip:IsShown() then GameTooltip:AddLine(ns.FrEn("Clic : t'y envoler", "Click: fly there"), 0.3, 1, 0.3); GameTooltip:Show() end
+  end)
+  t:SetScript("OnLeave", pass("OnLeave"))
   f:Hide()
   return f
 end
@@ -380,14 +386,14 @@ local function markLanding()
     end
   end
   local t = f.tag
-  t.name:SetText(name or ""); t.sub:SetText(what or ""); t.go:SetText(ns.FrEn("Clic : t'y envoler", "Click: fly there"))
+  t.name:SetText(name or ""); t.sub:SetText(what or "")
   local w = 70
-  for _, x in ipairs({ t.name, t.sub, t.go }) do w = math.max(w, math.ceil(num(ask(x.GetStringWidth, x)) or 0) + 24) end
+  for _, x in ipairs({ t.name, t.sub }) do w = math.max(w, math.ceil(num(ask(x.GetStringWidth, x)) or 0) + 20) end
   t:SetWidth(w)
   local wide, high = num(rawget(_G, "TAXI_MAP_WIDTH")) or 580, num(rawget(_G, "TAXI_MAP_HEIGHT")) or 580
   local ok, _, _, _, x, y = pcall(b.GetPoint, b, 1)
   x, y = ok and num(x) or wide / 2, ok and num(y) or high / 2
-  local side, cx, cy = tagPlace(x, y, w, 54, wide, high, others)
+  local side, cx, cy = tagPlace(x, y, w, TAG_H, wide, high, others)
   t:ClearAllPoints(); t:SetPoint("CENTER", f, "CENTER", cx - x, cy - y)
   local a = f.arrow
   a:ClearAllPoints(); a:SetPoint("CENTER", f, "CENTER", side[1] * ARROW, side[2] * ARROW)
