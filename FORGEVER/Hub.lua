@@ -3496,7 +3496,7 @@ local function slotDetail(slot)
     elseif (x.curId or 0) > 0 then
       -- Bonus réellement posé sur la pièce (nom inconnu de la base : « Bonus appliqué »)
       local v = x.cur and ench(x.cur, OK, generic) or (OK .. "Bonus appliqué|r")
-      info.lines[#info.lines + 1] = { label, v .. "\n" .. OK .. "✓ Déjà le meilleur que tu puisses avoir|r", block = true }
+      info.lines[#info.lines + 1] = { label, v .. "\n" .. OK .. "✓ Déjà le meilleur que tu puisses avoir|r" .. (x.later and ("\n" .. ns:EnchantLaterLines(x)[2]) or ""), block = true }
     end
     -- Rien de posé et rien d'utile à poser (« none ») : on ne parle pas de bonus pour cette pièce
   end

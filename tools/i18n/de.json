@@ -8872,5 +8872,8 @@
 "Le bouton disparaît quand tout est allumé.": "Der Knopf verschwindet, wenn alles an ist.",
 "L'essentiel est déjà choisi : ajoute ce qui te tente. Ce que tu laisses coupé ne se charge pas.\\nToujours là : ton équipement, tes talents, les donjons et les métiers. Tout se change plus tard avec /wfo choix.\\nQuelques aides discrètes sont déjà allumées ; les autres t'attendent dans Réglages › À découvrir.": "Das Wesentliche ist schon gewählt: Nimm dazu, was dir gefällt. Was aus bleibt, wird nicht geladen.\\nImmer dabei: deine Ausrüstung, deine Talente, Dungeons und Berufe. Alles lässt sich später mit /wfo choose ändern.\\nEin paar dezente Hilfen sind schon an; die anderen findest du in den Einstellungen.",
 "Essentiel": "Wesentliches",
-"Quêtes, sacs et BiS. Le reste s'ajoute quand tu veux.": "Quests, Taschen und BiS. Den Rest fügst du hinzu, wann du willst."
+"Quêtes, sacs et BiS. Le reste s'ajoute quand tu veux.": "Quests, Taschen und BiS. Den Rest fügst du hinzu, wann du willst.",
+"Le meilleur que tu peux avoir pour l'instant": "Das Beste, was du derzeit bekommen kannst",
+"Plus rare, si tu croises un enchanteur qui l'a : ": "Seltener, falls du einen Verzauberer triffst, der es kann: ",
+"le meilleur que tu peux avoir · plus rare : ": "das Beste, was du bekommen kannst · seltener: "
 }

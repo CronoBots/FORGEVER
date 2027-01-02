@@ -260,8 +260,16 @@ function ns:EnchantAdvice()
         easy, es = self:BestEasyEnchant(slot, link)
         if easy == best or not easy or es <= cs + 0.05 then easy, es = nil, nil end
       end
+      -- (02/01/2027, « je fais l'enchantement conseillé et maintenant c'en est un autre ») Posé, c'est déjà le meilleur que
+      -- tu peux avoir : le seul mieux est une recette que personne chez toi ne connaît. Il ne reste rien à faire ; ce
+      -- mieux se lit au survol (later), et redevient un conseil le jour où quelqu'un chez toi l'apprend.
+      local later
+      if status == "better" and not aimed and not pvp and not easy and cs > 0 then
+        local okH, _, reach = pcall(self.EnchantHowTo, self, best)
+        if okH and not reach and (ns.EnchantRecipe(best) or self:EnchantKind(best) == "Enchantement") then status, later = "ok", best end
+      end
       out[#out + 1] = { slot = slot, link = link, best = best, bestScore = bs, cur = cur, curScore = cs, curId = curId, status = status, top = isTop,
-        easy = easy, easyScore = es }
+        easy = easy, easyScore = es, later = later }
     end
   end
   return out
@@ -307,6 +315,14 @@ local function howLines(self, e, lead)
   return out
 end
 
+-- Deux lignes pour un bonus qui est déjà le meilleur que tu peux avoir, alors qu'un plus rare existe (x.later)
+function ns:EnchantLaterLines(x)
+  local st = self:EnchantStatsText(x.later) or ""
+  return { "|cff4dff66✓ " .. ns.FrEn("Le meilleur que tu peux avoir pour l'instant", "The best you can get for now") .. "|r",
+    "|cff9a9a9a" .. ns.FrEn("Plus rare, si tu croises un enchanteur qui l'a : ", "Rarer, if you meet an enchanter who has it: ") .. self:EnchantName(x.later)
+      .. (st ~= "" and (" (" .. st .. ")") or "") .. "|r" }
+end
+
 -- Case d'enchantement d'une pièce portée (page Équipement de FORGEVER et fiche du personnage du jeu), nil si rien :
 --   state « best »    : l'enchantement posé est déjà le meilleur (contour vert) ;
 --   state « better »  : posé, mais il existe mieux (contour or) ;
@@ -323,10 +339,14 @@ function ns:EnchantBoxInfo(slot, link, x)
     local st = en and self:EnchantStatsText(en) or ""
     if st ~= "" then lines[1] = st end
     if x and x.top then lines[#lines + 1] = "|cffffd100★ " .. ns.FrEn("Le meilleur ici pour ta spé", "The best here for your spec") .. "|r" end
-    local better = x and x.status == "better" and x.best
+    -- (le même choix que la liste et les objectifs : d'abord celui que tu peux avoir)
+    local better = x and x.status == "better" and (self:EnchantPick(x) or x.best)
     if better then
-      local okL, more = pcall(howLines, self, x.best, "Mieux possible : ")
+      local okL, more = pcall(howLines, self, better, "Mieux possible : ")
       for _, l in ipairs(okL and more or {}) do lines[#lines + 1] = l end
+      if better ~= x.best then lines[#lines + 1] = "Le meilleur, plus dur à avoir : " .. self:EnchantName(x.best) end
+    elseif x and x.later then
+      for _, l in ipairs(self:EnchantLaterLines(x)) do lines[#lines + 1] = l end
     end
     return { icon = enchIcon(en) or "Interface\\Icons\\INV_Enchant_EssenceMagicLarge",
       title = en and self:EnchantName(en) or "Bonus appliqué", state = better and "better" or "best", top = x and x.top or false,

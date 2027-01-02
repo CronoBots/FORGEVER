@@ -56,5 +56,6 @@ fr, en = coming("prochaine.md"), coming("prochaine.en.md")
 if len(fr) > 1 or len(en) > 1:
     f, e = ("\n" + x[1].split("\n", 1)[1] if len(x) > 1 else "" for x in (fr, en))
     check("prochaine version : notes prêtes dans les deux langues", not refused(f, e, "99.0.0"))
-    check("prochaine version : ses points forts en tête de la page", notes.in_short(f, "En bref").count("\n- ") >= 1)
+    if "<!-- jeu:" in f:  # (un brouillon qui n'a encore que des corrections n'a pas de point fort)
+        check("prochaine version : ses points forts en tête de la page", notes.in_short(f, "En bref").count("\n- ") >= 1)
 sys.exit(1 if fails else 0)

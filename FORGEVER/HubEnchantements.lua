@@ -229,7 +229,7 @@ PAGE_FUNCS.enchants = function()
       local x = e.x
       local st = x.cur and ns:EnchantStatsText(x.cur) or ""
       list[#list + 1] = { key = "ench:" .. e.slot, title = slotName(e.slot, e.link) .. " · " .. (x.cur and ns:EnchantName(x.cur) or ns.Tr("Bonus appliqué")), rawTitle = true, quality = 1,
-        icon = ns._EnchantIcon and ns._EnchantIcon(x.cur) or ENCH, sub = st, titleColor = GREY_T,
+        icon = ns._EnchantIcon and ns._EnchantIcon(x.cur) or ENCH, sub = x.later and (ns.FrEn("le meilleur que tu peux avoir · plus rare : ", "the best you can get · rarer: ") .. ns:EnchantName(x.later)) or st, titleColor = GREY_T,
         right = x.top and ns.FrEn("★ le meilleur", "★ the best") or "✓", rightColor = GREEN_T, right2 = "" }
     end
   end

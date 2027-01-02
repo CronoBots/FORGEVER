@@ -105,7 +105,9 @@ do
   end
   check("prochaine version : chaque réglage nommé a son interrupteur, chaque page s'ouvre", #bad == 0, table.concat(bad, " ") .. " / " .. n)
   PLAYER.class = "WARLOCK"
-  if #fr > 0 then
+  local cards = 0
+  for _, it in ipairs(fr) do if it.o then cards = cards + 1 end end
+  if cards > 0 and n > 0 then -- (un brouillon qui n'a encore que des corrections : ni point fort, ni réglage)
     f.open = {}
     ns:ShowUpdateNotes({ { v = "99.0", fr = fr, en = fr } }); RunTimers()
     check("prochaine version : des points forts, et le nombre de lignes à allumer ou éteindre", #f.data.cards >= 1
