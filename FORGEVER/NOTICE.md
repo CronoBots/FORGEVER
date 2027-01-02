@@ -12,7 +12,7 @@ Copyright (c) 2026 Vincent (CronoBots).
   Sleeping Bag Guide) ; leur titre est donné par le jeu.
 - **Monstres à tuer de chaque quête (FORGEVER_Quetes/QuetesMonstresData.lua, quêtes du groupe dans l'infobulle d'un
   monstre)** : objectifs « à tuer » tirés de [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever,
-  GPL-3). Généré par tools/gen_quest_kills.py.
+  GPL-3). Généré par tools/gen_quest_kills.lua.
 - **Passages des donjons (DonjonTrajet.lua, donjon étape par étape)** : place des portes, coffres et autels d'après
   [cMaNGOS classic-db](https://github.com/cmangos/classic-db) (GPL-3.0, table « gameobject ») ; ce qui ouvre quoi relevé
   dans les scripts d'instance de [cMaNGOS](https://github.com/cmangos/mangos-classic) (GPL-2.0) et sur

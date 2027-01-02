@@ -3,3 +3,4 @@
 ## next
 ### Fixes
 - **Enchants.** The advice no longer changes once applied: if you already have the best you can get, the addon says so.
+- **Quest targets.** The monster's face now shows for quests unique to Forever too, and from the first fight.

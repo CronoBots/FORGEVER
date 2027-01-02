@@ -104,6 +104,39 @@ plates = { { namePlateUnitToken = "nameplate1" } }; UNITS.nameplate1 = "Scorpide
 check("un monstre en vue : son halo, son nom en tête de la macro, sans changer de ligne", F.rows()[2].name._text == "Scorpide ouvrier" and F.rows()[2].glow._shown and not F.rows()[1].glow._shown, F.rows()[2].name._text)
 check("une seule ligne : celui qui est devant toi", F.targets(1)[1].names[1] == "Scorpide ouvrier")
 plates = {}; F.draw()
+-- (02/01/2027, « pas l'image des cibles ? ») Les deux quêtes de Forever vues au Berceau-de-l'Hiver, avec les vraies données
+do
+  local log, obj, onmap, map, spots = LOG, OBJ, ONMAP, C_Map.GetBestMapForUnit, ns._QuestSpots
+  ns._QuestSpots = function() return {} end
+  NAMES[7445], NAMES[7449], LOOK[7445], LOOK[7449] = "Ancien Croc acéré", "Ravageur Noroît", true, true
+  LOG = { { questID = 97264, title = "Arrachage de crocs acérés" }, { questID = 97403, title = "Ravageurs à deux têtes" }, { questID = 999901, title = "Inconnue" } }
+  OBJ = { [97264] = { kill("Ancien Croc acéré", 0) }, [97403] = { kill("Ravageur Noroît", 0) }, [999901] = { kill("Bête inconnue", 0) } }
+  ONMAP = { { questID = 97264 }, { questID = 97403 }, { questID = 999901 } }
+  for q in pairs(OBJ) do WATCH[q] = 1 end
+  F.draw()
+  local function row(n) for _, r in ipairs(F.rows()) do if r._shown and r.name._text == n then return r end end end
+  local a, r, u = row("Ancien Croc acéré"), row("Ravageur Noroît"), row("Bête inconnue")
+  check("quêtes de Forever : le visage en 3D de l'ours et de la chimère", a and a.model._shown and a.model._creature == 7445 and r and r.model._shown and r.model._creature == 7449, r and r.model._creature)
+  check("monstre inconnu de nos données : une image en attendant", u and u.face._shown and not u.model._shown)
+  -- Il paraît devant toi, en plein combat : son visage, sans toucher au bouton
+  local guid = UnitGUID
+  UnitGUID = function(x) return x == "nameplate1" and "Creature-0-4463-1-22-880011-0000ABCDEF" or guid and guid(x) end
+  NAMES[880011], LOOK[880011] = "Bête inconnue", true
+  plates = { { namePlateUnitToken = "nameplate1" } }; UNITS.nameplate1 = "Bête inconnue"
+  COMBAT = true; FireEvent("QUEST_LOG_UPDATE"); RunTimers()
+  check("croisé en combat : son visage en 3D, lu sur lui", u.model._shown and u.model._creature == 880011 and not u.face._shown, u.model._creature)
+  COMBAT, plates = false, {}; FireEvent("PLAYER_REGEN_ENABLED"); RunTimers(); u = row("Bête inconnue")
+  check("et il le garde ensuite", u and u.model._shown and u.model._creature == 880011)
+  UnitGUID, LOG, OBJ, ONMAP, C_Map.GetBestMapForUnit, ns._QuestSpots = guid, log, obj, onmap, map, spots
+  F.draw()
+  -- Les données : aucune famille de quêtes oubliée
+  local n, new = 0, 0
+  for q in pairs(ns.QUEST_KILLS) do n = n + 1; if q > 80000 then new = new + 1 end end
+  check("monstres des quêtes : celles de Forever comprises", n > 800 and new > 400, n .. " / " .. new)
+  local d = 0
+  for q in pairs(ns.CONFORT_QUEST_DROPS) do if q > 80000 then d = d + 1 end end
+  check("objets portés : celles de Forever comprises", d > 340 and ns.CONFORT_QUEST_DROPS[97404] ~= nil, d)
+end
 -- En combat : les chiffres suivent, les boutons ne changent pas
 COMBAT = true; OBJ[8460][2] = kill("Guide Mort-bois", 4); FireEvent("QUEST_LOG_UPDATE"); RunTimers()
 check("en combat : la progression suit", F.rows()[1].count._text == "4/6", F.rows()[1].count._text)

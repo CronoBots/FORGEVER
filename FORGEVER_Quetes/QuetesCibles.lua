@@ -71,12 +71,19 @@ end
 -- Un monstre déjà attaqué par un autre joueur (barre grise) ne donne ni butin ni expérience : il ne compte pas comme en vue.
 -- Second résultat : les noms dont tous ceux en vue sont pris. (01/01/2027, « ne pas cibler un monstre déjà attaqué ».) Le jeu
 -- interdit à un addon de viser un cadre de nom précis : on ne peut que choisir un autre nom, ou ne pas cibler du tout.
+-- met : leur numéro, lu sur celui que tu as devant toi (02/01/2027, « pas l'image des cibles ? » : un monstre que nos
+-- données ne relient pas à sa quête a son visage quand même, dès que tu en as croisé un). Le jeu cache ce numéro en donjon.
+local met = {}
 local function seen()
   local out, lost = {}, {}
   for _, plate in ipairs(ask(C_NamePlate and C_NamePlate.GetNamePlates) or {}) do
     local unit = plate.namePlateUnitToken or plate.unitToken
     local n = unit and str(ask(UnitName, unit))
     if n and ask(UnitIsDead, unit) ~= true then
+      if not met[n] then
+        local guid = str(ask(UnitGUID, unit))
+        met[n] = guid and tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")) or nil
+      end
       if ask(UnitIsTapDenied, unit) == true then lost[n] = true else out[n] = out[n] or unit end
     end
   end
@@ -243,6 +250,7 @@ local function targets(max)
               if t.ids and t.ids[free[1]] then t.npc = t.ids[free[1]] end
             end
           end
+          t.npc = t.npc or met[t.names[1]]
           t.key, t.quest, t.n, t.title = q .. ":" .. n, q, n, str(info.title) or ("#" .. q)
           t.have, t.need, t.super = num(o.numFulfilled) or 0, num(o.numRequired) or 0, q == super
           key = (ns.QuestKeys and ns.QuestKeys(q, objs) or {})[n] or key -- (nos données la rangent parfois autrement)
@@ -654,7 +662,17 @@ function refresh()
   soon = true
   C_Timer.After(0.5, function()
     soon = false
-    if not calm() then for _, b in ipairs(rows) do if b:IsShown() then paintCount(b) end end end
+    if not calm() then
+      -- (en combat, le bouton ne change pas ; son dessin, si : une quête prise juste avant le combat a son visage tout de suite)
+      if box and box:IsShown() then seen() end
+      for _, b in ipairs(rows) do
+        if b:IsShown() and b.t then
+          paintCount(b)
+          b.t.npc = b.t.npc or met[b.t.names[1]]
+          if b.t.npc and b.drawn ~= b.t.npc and hasLook(b.t.npc) then paintFace(b, b.t) end
+        end
+      end
+    end
     ns.ConfortCalm("questFaces", draw)
   end)
 end
