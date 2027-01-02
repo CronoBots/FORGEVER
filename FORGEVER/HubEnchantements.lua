@@ -131,7 +131,7 @@ PAGE_FUNCS.enchants = function()
     local slots = G.enchTodo()
     if #slots > 0 then
       local on = G.hasAll("ench", slots)
-      toolButton(3, on and ns.FrEn("Ne plus suivre à l'écran", "Stop tracking on screen") or ns.FrEn("Suivre à l'écran", "Track on screen"), 200, function()
+      toolButton(3, on and ns.FrEn("Ne plus suivre", "Stop tracking") or ns.FrEn("Suivre", "Track"), 150, function()
         local n, full = G.followMany("ench", slots, not on)
         local wait = full > 0 and string.format(ns.FrEn("%s : la liste est pleine (%d objectifs).", "%s: the list is full (%d goals)."),
           ns.N(full, ns.FrEn("enchantement attendra", "enchant will wait"), ns.FrEn("enchantements attendront", "enchants will wait")), G.MAX) or nil

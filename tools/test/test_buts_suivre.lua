@@ -164,7 +164,7 @@ end
 local FOLLOW, STOP = G.toggleLabel("x", "x"), "Ne plus suivre"
 ns._OpenInstance(1584, "boss")
 local b = button(FOLLOW)
-check("page d'un donjon : « Suivre comme une quête »", b ~= nil)
+check("page d'un donjon : « Suivre »", b ~= nil)
 if b then b:GetScript("OnClick")(b) end
 check("… un clic le suit", G.has("inst", 1584))
 b = button(STOP); check("… puis « Ne plus suivre »", b ~= nil)

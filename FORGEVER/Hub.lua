@@ -3533,9 +3533,9 @@ local function slotDetail(slot)
   local goals = ns.Goals
   if x and (x.status == "missing" or x.status == "better") and goals and goals.kinds.ench and goals.on() then
     if not goals.has("ench", slot) then
-      info.primary = { ns.FrEn("Suivre à l'écran", "Track on screen"), function() goals.follow("ench", slot); ns:RefreshHub() end }
+      info.primary = { ns.FrEn("Suivre", "Track"), function() goals.follow("ench", slot); ns:RefreshHub() end }
     else
-      local g, stop = nil, { ns.FrEn("Ne plus suivre à l'écran", "Stop tracking on screen"), function() goals.remove("ench", slot); ns:RefreshHub() end }
+      local g, stop = nil, { ns.FrEn("Ne plus suivre", "Stop tracking"), function() goals.remove("ench", slot); ns:RefreshHub() end }
       for _, e in ipairs(goals.list()) do if e.kind == "ench" and e.id == slot then g = e end end
       if goals.steps(g).at and goals.guided() ~= g then
         info.primary = { ns.FrEn("M'y emmener", "Take me there"), function() goals.go(g); ns:RefreshHub() end }
@@ -4426,7 +4426,8 @@ local function build()
   f.selKey, f.selData, f.detailOn, f.detailEmpty, f.thumb = false, false, false, false, false
   f.detailShown = false
   f.moving = false -- (déplacée dès l'appui : Réglages › Fenêtres FORGEVER)
-  f.attKey, f.attFold = false, {} -- accès aux raids : celui qu'on regarde, groupes repliés
+  f.attView, f.attAsked = "tree", false -- étapes, reste à faire, personnages, groupe
+  f.attKey, f.attFold = false, { hidden = true } -- accès aux raids : celui qu'on regarde, groupes repliés
   f.availWeek = 0 -- disponibilités : semaine affichée (0 = celle-ci)
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "content"

@@ -1,12 +1,12 @@
 -- FORGEVER — Petite fenêtre de préparation d'un donjon (Réglages › Donjons, « prepWindow », coupée au départ) : pendant
--- « Me guider », les quêtes à aller chercher, la plus proche d'abord, et celles de ton journal à finir avant. Un clic sur une
+-- « Suivre », les quêtes à aller chercher, la plus proche d'abord, et celles de ton journal à finir avant. Un clic sur une
 -- ligne pose un repère (là où la prendre, ou sur l'objectif) ; un clic droit l'enlève de la liste. Elle se ferme en entrant
 -- dans le donjon. Rien ne tourne quand elle est cachée. Données : ns:DungeonPrep (Preparation.lua).
 local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
 ns.ConfortDefine("donjons", "Avant d'entrer", {
   { key = "prepWindow", label = "Petite fenêtre de préparation", def = false,
-    desc = "Pendant « Me guider » : les quêtes du donjon à aller chercher, la plus proche d'abord, dans une petite fenêtre à l'écran. Clic sur une ligne : un repère." },
+    desc = "Quand tu suis un donjon depuis ses quêtes : les quêtes du donjon à aller chercher, la plus proche d'abord, dans une petite fenêtre à l'écran. Clic sur une ligne : un repère." },
 })
 
 local W, ROW, MAX = 300, 34, 7
@@ -142,7 +142,7 @@ refresh = function()
 end
 ns.PrepWindowRefresh = function() pcall(refresh) end
 
--- « Me guider » (Preparation.lua) : la fenêtre suit le donjon guidé, si le réglage est allumé
+-- « Suivre » (Preparation.lua) : la fenêtre suit le donjon guidé, si le réglage est allumé
 function ns.PrepWindowFollow(z)
   if not z then return end
   if not ns:ConfortOn("prepWindow") then return end

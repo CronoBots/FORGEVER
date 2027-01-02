@@ -597,6 +597,9 @@ function G.followMany(kind, ids, on)
       if ok then n = n + 1 elseif why == "full" then full = full + 1 end
     elseif G.remove(kind, id) then n = n + 1 end
   end
+  if on and n > 0 then -- (la flèche part vers le premier qui a un lieu)
+    for _, id in ipairs(ids) do local g = G.has(kind, id) and G.get(kind, id); if g and G.steps(g).at then G.go(g, true) break end end
+  end
   return n, full
 end
 -- Tous suivis ? (ceux qui ne tiennent plus dans la liste pleine ne comptent pas : le bouton doit pouvoir les retirer)

@@ -659,7 +659,7 @@ function paintPanel(map)
   panel.tour.text:SetText(c.tour and "Cacher la tournée" or "Tracer une tournée")
   panel.go:ClearAllPoints(); panel.go:SetPoint("LEFT", panel.tour, "RIGHT", 6, 0)
   panel.go:SetShown(t and true or false)
-  panel.go.text:SetText(follow and "Arrêter" or "Me guider")
+  panel.go.text:SetText(follow and "Arrêter" or "Suivre")
   y = y - 28
   panel.aMap:ClearAllPoints(); panel.aMap:SetPoint("TOPLEFT", 10, y - 4)
   panel.aMap.text:SetText(string.format(ns.Tr("Carte : %d %%"), math.floor(spotAlpha("map") * 100 + 0.5)))

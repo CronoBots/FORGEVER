@@ -84,4 +84,11 @@ end
 local fel = stage("WARLOCK", "chasseur corrompu")
 local st = ns:ClassMilestone(fel, { 2 }, function(id) return id == 1801 end)
 check("« À la recherche de Strahad » n'est plus proposée après le Tome de la Cabale", st.next and st.next.id ~= 2996 and st.next.id ~= 3001, st.next and st.next.id)
+-- Ravenholdt (voleur) : finie avec sa seule quête unique ; celles qui se refont sont montrées, jamais attendues
+local rav = stage("ROGUE", "Ravenholdt")
+st = ns:ClassMilestone(rav, { 1 }, function(id) return id == 6681 end)
+check("Ravenholdt : une quête, deux qui se refont, finie après la première", st.finished and #st.quests == 1 and #st.again == 2 and st.next == nil, #st.quests .. " " .. #st.again)
+-- Gemme de Kor (paladin de la Horde) : juste après la quête qui la demande
+local kor; for _, c in ipairs(ns.SPECIAL_QUESTS.chains) do if c.n == 267369 then kor = c end end
+check("gemme de Kor à sa place", kor.q:find("95036/95042/95111", 1, true) and kor.within[95042] == 95036 and ns.SPECIAL_QUESTS.quests[95042]:find("|1440|11.8|34.4", 1, true), kor.q)
 print(fails .. " échec(s)")

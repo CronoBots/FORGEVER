@@ -161,7 +161,7 @@ end
 check("la longueur est écrite dans la liste", (panel.info._text or ""):find("km pour", 1, true), panel.info._text)
 panel.go:GetScript("OnClick")(panel.go)
 local f = ns._GatherFollow.get()
-check("« Me guider » : repère posé à l'étape la plus proche", f and WAYPOINT and math.abs(WAYPOINT[2] - t[f.i].x / 100) < 0.001 and ns.GoLabel.label:find("étape 1 sur", 1, true), ns.GoLabel and ns.GoLabel.label)
+check("« Suivre » : repère posé à l'étape la plus proche", f and WAYPOINT and math.abs(WAYPOINT[2] - t[f.i].x / 100) < 0.001 and ns.GoLabel.label:find("étape 1 sur", 1, true), ns.GoLabel and ns.GoLabel.label)
 local first = f.i
 PX, PY = t[first].x / 100, t[first].y / 100
 RunTimers()

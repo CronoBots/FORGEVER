@@ -62,7 +62,8 @@ local ALLOWED = { minimapPerso = true, minimapGuilde = true, minimapGuildeSeule 
   mailIconSales = true, -- (tes ventes dans l'infobulle de la lettre du jeu : « on pour tout le monde », demandé le 29/12/2026)
   -- (01/01/2027, réglages passés en revue : ce qui agissait déjà sans interrupteur, ou caché sous une autre aide. Rien de
   -- neuf à l'écran : chacun peut maintenant se couper)
-  tipPrices = true, tipCraft = true, wishTip = true, wishAlert = true, markSigns = true, bossShare = true, instanceLimit = true,
+  tipPrices = true, tipCraft = true, wishTip = true, wishAlert = true, markSigns = true, bossShare = true, instanceLimit = true, accessShare = true, -- (accès dits au groupe : ne marche que si les autres répondent, rien à l'écran)
+ 
   petSound = true, bagsLowOnly = true, bagsAH = true, bagsUse = true,
   discoverTips = true } -- (proposer une aide au bon moment, une fois : rien n'est allumé sans clic ; demandé le 19/12/2026)
 local extra = {}

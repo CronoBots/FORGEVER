@@ -45,7 +45,7 @@ local function buyButton(id, n)
   return { ns.FrEn("Acheter " .. n .. " au marchand", "Buy " .. n .. " from the merchant"), function() ns.MerchantBuy(id, n) end }
 end
 -- (place : le lieu, pour l'objectif du bloc à l'écran — ButsSortes.lua)
-local function guide(t) return { "Me guider", function() ns.GoTo(t.map, t.x, t.y, t.name, true) end, place = { map = t.map, x = t.x, y = t.y, label = t.name } } end
+local function guide(t) return { "M'y emmener", function() ns.GoTo(t.map, t.x, t.y, t.name, true) end, place = { map = t.map, x = t.x, y = t.y, label = t.name } } end
 -- (le plan suivi est aussi un objectif ; again : l'étape a changé sans que le plan change, l'objectif est relu)
 local function goalSync(again)
   local G = ns.Goals

@@ -18,7 +18,7 @@ local VERB = { take = { "Prendre", "Take" }, item = { "Objet", "Item" }, foe = {
 local ICON = { take = "Interface\\GossipFrame\\AvailableQuestIcon", ret = "Interface\\GossipFrame\\ActiveQuestIcon", foe = I .. "Ability_Hunter_SniperShot", goal = I .. "INV_Misc_Spyglass_03",
   rep = I .. "INV_Misc_Token_ArgentDawn", level = I .. "Spell_Holy_BlessingOfStrength" }
 local GROUPS = { { "raid", "Raids", "Raids" }, { "key", "Clés de donjon", "Dungeon keys" }, { "item", "Objets utiles", "Useful items" }, { "set", "Set de donjon", "Dungeon set" },
-  { "soon", "Ouvrent bientôt", "Opening soon" }, { "done", "Terminés", "Completed" } }
+  { "soon", "Ouvrent bientôt", "Opening soon" }, { "done", "Terminés", "Completed" }, { "hidden", "Masqués", "Hidden" } }
 local view
 local function hideTip() GameTooltip:Hide() end
 
@@ -574,7 +574,15 @@ local function build()
 end
 
 -- Ouvre la page sur un accès (raids de la semaine, donjons, accueil, objectifs suivis)
-function ns._OpenAccess(key) if hub then hub.attKey = key end ns:ShowHub("attune"); if hub and hub.attKey ~= key then hub.attKey = key; ns:ShowHub("attune") end end
+local function hiddenSet()
+  ns.db.attHide = type(ns.db.attHide) == "table" and ns.db.attHide or {}
+  local t = ns.db.attHide[ns.charKey]
+  if type(t) ~= "table" then t = {}; ns.db.attHide[ns.charKey] = t end
+  return t
+end
+-- Un accès qui ne t'intéresse pas (par personnage) : rangé tout en bas, hors des comptes et des autres vues
+function ns.AttHide(key, on) hiddenSet()[key] = on and true or nil end
+function ns._OpenAccess(key) if hub then hub.attKey, hub.attView = key, "tree" end ns:ShowHub("attune"); if hub and hub.attKey ~= key then hub.attKey = key; ns:ShowHub("attune") end end
 
 -- Les accès de ton personnage, dans l'ordre de la colonne : { group, a, p, done, n, when, sub }
 local function entries()
@@ -583,7 +591,8 @@ local function entries()
     local p = ns:AttuneProgress(a)
     local e = { a = a, p = p, n = p.count, when = when, key = a.key, manual = not a.set and rec.attManual and rec.attManual[a.key] }
     if a.set then e.done = p.done else e.done = ns.AttOf(rec, a.key) and true or false end
-    e.group = e.done and "done" or st == "soon" and "soon" or a.set and "set" or a.kind
+    e.hidden = hiddenSet()[a.key] or false
+    e.group = e.hidden and "hidden" or e.done and "done" or st == "soon" and "soon" or a.set and "set" or a.kind
     e.next = not e.done and p.next and p.steps[p.next] or nil
     local aq = e.next and ns.AttuneQuest(e.next.step)
     local info = e.next and ns.INSTANCE_INFO[e.next.step.inst or a.inst or 0]
@@ -599,12 +608,18 @@ local function entries()
   add(ns.DungeonSet(), "open")
   return out
 end
-ns._AccessEntries = entries -- (tests)
+ns._AccessEntries = entries -- (autres vues : HubAccesVues.lua)
+ns._AccessBox = box
 
 PAGE_FUNCS.attune = function()
-  view = view or build()
   clearToolbar()
   hub.pageTitle:SetText("Accès aux raids")
+  for _, k in ipairs({ "access", "accessTable" }) do local f = ns._EXTRA_VIEWS and ns._EXTRA_VIEWS[k]; if f then f:Hide() end end
+  ns._ToolChoice(1, "", { { "tree", L("Étapes", "Steps") }, { "left", L("Reste à faire", "Left to do") }, { "chars", L("Mes personnages", "My characters") }, { "group", L("Mon groupe", "My group") } },
+    hub.attView, function(v) hub.attView, hub.attAsked = v, false; resetScroll(); ns:ShowHub("attune") end)
+  local other = ns._AccessViews and ns._AccessViews[hub.attView]
+  if other then return other() end
+  view = view or build()
   hub.pageSub:SetText("Clique sur une étape pour y être mené. Clic droit : où la rendre.")
   hub.scroll:Hide(); ns._HideRows()
   view:Show()
@@ -612,7 +627,7 @@ PAGE_FUNCS.attune = function()
   local list, by, got, all = entries(), {}, 0, 0
   for i, e in ipairs(list) do
     by[e.group] = by[e.group] or {}; table.insert(by[e.group], e); e.at = i
-    if not e.a.set and not e.when then all = all + 1; if e.done then got = got + 1 end end
+    if not e.a.set and not e.when and not e.hidden then all = all + 1; if e.done then got = got + 1 end end
   end
   -- Commencés d'abord, le plus avancé en tête
   local function part(e) return not e.done and e.n > 0 and e.n / math.max(1, e.p.total) or 0 end
@@ -622,13 +637,13 @@ PAGE_FUNCS.attune = function()
     table.sort(by[g[1]] or {}, before)
     for _, e in ipairs(by[g[1]] or {}) do
       if e.key == hub.attKey then sel = e end
-      if not e.a.set and not e.when and part(e) > 0 and (not best or part(e) > part(best)) then best = e end
-      if not e.done then first = first or e end
+      if not e.a.set and not e.when and not e.hidden and part(e) > 0 and (not best or part(e) > part(best)) then best = e end
+      if not e.done and not e.hidden then first = first or e end
     end
   end
   sel = sel or best or first or list[1]
   hub.attKey = sel.key
-  if hub.attFold[sel.group] and view.shown ~= sel.key then hub.attFold[sel.group] = nil end
+  if hub.attFold[sel.group] and view.shown ~= sel.key then hub.attFold[sel.group] = false end
   -- Colonne
   view.list.box:SetColors(t.well, s.border); view.right.box:SetColors(t.card, s.border)
   view.sum:SetText(string.format(L("%d accès sur %d", "%d accesses out of %d"), got, all)); view.sum:SetTextColor(rgb(s.text))
@@ -712,10 +727,21 @@ PAGE_FUNCS.attune = function()
   drawTree(e, view.shown == e.key)
   view.shown = e.key
   -- Boutons : suivre, et corriger ton statut quand le jeu ne le dit pas
-  local b = ns._FollowButton(1, "att", e.key, not e.done and not e.when, "attune") and 2 or 1
-  if not e.a.set and not (e.p.done and e.manual == nil) then
-    local x = toolButton(b, e.done and L("Je ne l'ai pas encore", "I don't have it yet") or L("Je l'ai déjà", "I already have it"), 130, function() ns:ToggleAttManual(e.key); ns:ShowHub("attune") end)
-    x.tip = L("L'addon lit tes quêtes, ton journal et tes sacs. S'il se trompe, corrige-le ici.", "The addon reads your quests, your log and your bags. If it is wrong, fix it here.")
-  end
+  local b = ns._FollowButton(2, "att", e.key, not e.done and not e.when and not e.hidden, "attune") and 3 or 2
+  local more = {}
+  if e.done and not e.a.set and IsInGuild and IsInGuild() then more[#more + 1] = { "say", L("L'annoncer à la guilde", "Tell the guild") } end
+  if not e.a.set and not (e.p.done and e.manual == nil) then more[#more + 1] = { "have", e.done and L("Je ne l'ai pas encore", "I don't have it yet") or L("Je l'ai déjà", "I already have it") } end
+  more[#more + 1] = { "hide", e.hidden and L("Ne plus le masquer", "Stop hiding it") or L("Masquer cet accès", "Hide this access") }
+  ns._ToolMenu(b, L("Plus", "More"), more, function(v)
+    if v == "say" then
+      -- (écrit dans la ligne de discussion : rien ne part sans ta touche Entrée)
+      ns.OpenChat("/g " .. string.format(L("Accès terminé : %s !", "Access completed: %s!"), ns.Tr(e.a.name)))
+    elseif v == "have" then ns:ToggleAttManual(e.key)
+    elseif v == "hide" then
+      ns.AttHide(e.key, not e.hidden)
+      if not e.hidden then hub.attKey = false end -- (le plus avancé des autres)
+    end
+    ns:ShowHub("attune")
+  end).tip = L("Annoncer un accès terminé, corriger ton statut si l'addon se trompe, ou masquer un accès qui ne t'intéresse pas", "Announce a completed access, fix your status if the addon is wrong, or hide an access you do not care about")
 end
 end)

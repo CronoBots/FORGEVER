@@ -3628,7 +3628,7 @@ function ns._InstStates(list)
   for id in pairs(ns:Wishlist()) do wish[#wish + 1] = id end
   local lvl, index = UnitLevel("player") or 60, #wish > 0 and ns:InstanceIndex() or {}
   if lvl >= 60 then for _, d in ipairs(ns:RealDungeons()) do reals[d.zid] = d.n > 0 and d.n or nil end end
-  local raids, me = {}, ns.charKey and ns:MyChars()[ns.charKey]
+  local raids, me = {}, ns:MyChars()[ns.GuildMe and ns.GuildMe() or ns.charKey or ""]
   for _, r in ipairs(ns.RAIDS or {}) do if r.zid then raids[r.zid] = r end end
   for _, x in ipairs(list) do
     local e = { reals = reals[x.zid], wish = 0 }
@@ -4278,9 +4278,9 @@ PAGE_FUNCS.instances = function()
     if hub.instTab == "map" then -- (rien à filtrer sur le plan)
     elseif hub.instTab ~= "quests" then
       ns._ToolCheck(#tabs + 4, "Pour moi", hub.instMine, function() hub.instMine = not hub.instMine; ns:ShowHub("instances") end).tip = "Seulement les objets qui améliorent ta spé"
-    elseif ns.PrepGuide and #ns:DungeonPrep(zid).take > 0 then
+    elseif ns.PrepGuide and not (ns.Goals and ns.Goals.on()) and #ns:DungeonPrep(zid).take > 0 then -- (objectifs coupés : la flèche seule)
       local on = ns:PrepGuiding() == zid
-      ns._ToolCheck(#tabs + 4, "Me guider", on, function() ns:PrepGuide(not on and zid or false, not on); ns:ShowHub("instances") end).tip = "Pose un repère sur la carte à la quête la plus proche, puis passe seul à la suivante dès que tu l'as prise"
+      ns._ToolCheck(#tabs + 4, "Suivre", on, function() ns:PrepGuide(not on and zid or false, not on); ns:ShowHub("instances") end).tip = "Pose un repère sur la carte à la quête la plus proche, puis passe seul à la suivante dès que tu l'as prise"
     end
     -- Groupe : partager les quêtes de ce donjon (même avant d'y entrer), les écrire dans la discussion du groupe, ou
     -- chercher un groupe pour ce donjon dans la recherche de groupe du jeu
@@ -4306,7 +4306,14 @@ PAGE_FUNCS.instances = function()
     end
     -- Liens (30/12/2026, demande lue chez des joueurs : « des liens pour les objets, les donjons… ») : l'adresse du
     -- donjon, et celle du boss ou de la quête choisie, à copier. Une aile : la page de son donjon.
-    if ns._FollowButton(nextTool, "inst", zid, open ~= false, "instances") then nextTool = nextTool + 1 end
+    local G = ns.Goals
+    local withQuests = G and G.on() and hub.instTab == "quests" and open ~= false and not (G.has("inst", zid) and G.get("inst", zid).quests) and ns.DungeonPrep
+      and (function() local r = ns:DungeonPrep(zid); if #r.take > 0 then return true end for _, l in ipairs(r.log) do if l.onStep then return true end end end)()
+    if withQuests then
+      toolButton(nextTool, ns.FrEn("Suivre", "Track"), 150, function() G.followQuests(zid); ns:ShowHub("instances") end).tip =
+        ns.FrEn("Ses quêtes à prendre, l'une après l'autre, puis l'entrée du donjon : sous tes quêtes, avec la flèche", "Its quests to take, one after the other, then the dungeon entrance: under your quests, with the arrow")
+      nextTool = nextTool + 1
+    elseif ns._FollowButton(nextTool, "inst", zid, open ~= false, "instances") then nextTool = nextTool + 1 end
     toolButton(nextTool, ns.FrEn("Liens", "Links"), 64, function()
       local list = { { "zone", ns.WingParent(zid), ns.InstanceName(zid) } }
       if hub.instTab == "quests" then

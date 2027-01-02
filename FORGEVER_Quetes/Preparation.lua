@@ -158,7 +158,7 @@ function ns:QuestChain(qid)
 end
 
 -- Suite affichée d'une quête de donjon : toutes les quêtes à faire avant, même quand plusieurs sont demandées à la fois
--- (la suite écrite dans InstQuestsData.lua n'en garde qu'une par étape). Mêmes conditions que « Me guider ». Parmi
+-- (la suite écrite dans InstQuestsData.lua n'en garde qu'une par étape). Mêmes conditions que « Suivre ». Parmi
 -- plusieurs au choix : celle déjà faite, sinon celle de ton journal, sinon le chemin le plus court qui te soit ouvert.
 local function needs(id, c) -- conditions d'une quête ; inconnue de la base : l'étape écrite juste avant elle
   return L.questInfo(id) or { one = c.prev[id] and { c.prev[id] }, unknown = true }
@@ -457,7 +457,8 @@ function ns:PrepReset()
 end
 
 ---------------------------------------------------------------------------
--- « Me guider » : le repère passe seul à la quête suivante dès qu'une est prise
+-- Sans les objectifs à l'écran (réglage coupé) : le repère passe seul à la quête suivante dès qu'une est prise. Avec eux, c'est
+-- l'objectif du donjon qui les enchaîne (G.followQuests, ButsApprendre.lua)
 ---------------------------------------------------------------------------
 local guide = false -- donjon suivi
 local lastStep
@@ -502,6 +503,7 @@ function ns:PrepHide(qid, on)
   self.db.prepHide[self.charKey] = t
   t[qid] = on or nil
   if guide then nextStop(false) end -- (le repère était peut-être sur elle)
+  if ns.Goals and ns.Goals.forgetPrep then ns.Goals.forgetPrep(); ns.Goals.soon("PREP") end
 end
 -- (ns.UiMapName : Commun.lua)
 local f = CreateFrame("Frame")

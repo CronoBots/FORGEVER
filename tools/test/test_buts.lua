@@ -350,7 +350,7 @@ G.remove("ench", 12)
 ---------------------------------------------------------------------------
 local PLAN = { line = 164, to = 300, on = true, steps = {} }
 local ACT = { title = "12 × Barre de bronze", sub = "jusqu'à 125", mats = { { id = 2840, need = 12, have = 5 }, { id = 3576, need = 12, have = 12 } },
-  button = { "Me guider", function() end, place = { map = 1411, x = 33, y = 44, label = "Forgeron" } } }
+  button = { "M'y emmener", function() end, place = { map = 1411, x = 33, y = 44, label = "Forgeron" } } }
 local STOPPED = 0
 ns.PlanFollowed = function() return PLAN end
 ns._PlanNow = function() return ACT, PLAN, 110, 150 end

@@ -46,6 +46,7 @@ NEW = {
         ("Crochetage|Lockpicking", 16, "INV_Misc_Key_03", [2259, 2260, 2298, 2299, 2300, 2281, 2282, 1998, 1999, 2378, 2380, 2379, 2382, 2381],
          ("any", [2282, 2381])),
         ("Corne de Xelthos et Œil de Bhossca|Horn of Xelthos and Eye of Bhossca", 20, "INV_Misc_Horn_02", [78261, 78307, 78676, 78699], ("any", [78699])),
+        ("Ravenholdt|Ravenholdt", 24, "INV_Jewelry_Talisman_10", [6681, 6701, 8249], ("again", [6701, 8249])),
         (*ATAL, [8233, 8234, 8235, 8236], ("any", [8236]))],
     "PRIEST": [
         ("Habits de prêtre|Priest's garments", 5, "INV_Chest_Cloth_11", [5623, 5624, 5626, 5625, 5622, 5621, 5649, 5648, 5651, 5650],
@@ -81,7 +82,25 @@ HOME = {1598: 1, 1599: 68, 1470: 16, 1485: 130, 1499: 130, 2205: 1, 2206: 1, 221
 # 9051 « Toxic Test » : Torwa Pathfinder, même PNJ que 9052 (QuestieDB Classic).
 # Quêtes qui ne font qu'envoyer chez quelqu'un : plus proposées une fois la quête où elles mènent faite
 LEAD = {1717, 2996, 3001, 1704, 1700, 1703}
-EXTRA = {65602: ["20", "A", "", "", None], 97183: ["60", "H", "97182", "7644", None], 9051: ["50", "", "9052", "", 9052]}
+EXTRA = {65602: ["20", "A", "", "", None], 97183: ["60", "H", "97182", "7644", None], 9051: ["50", "", "9052", "", 9052],
+         # Ravenholdt (voleur) : hors de ConfortQuetesData parce que l'une part d'un objet et que les deux autres se refont.
+         # Base Forever de QuestieDB (foreverQuestDB, foreverNpcDB) et pages Wowhead Forever, lues le 02/01/2027.
+         6681: ["24", "", "", "", ("Starts from a found item", "", "", "")],
+         6701: ["24", "", "6681", "", ("Ravenholdt Guard", 1416, "81.5", "76.9")],
+         8249: ["50", "", "", "", ("Fahrad", 1416, "84.5", "80.3")]}
+# Gemme de Kor (paladin de la Horde) : se prend pendant « A Moon-Kissed Blade » (95036) et se refait ; même source, même jour
+KOR = [
+    "-- Gemme de Kor : pendant « A Moon-Kissed Blade », dans la suite du paladin de la Horde",
+    "local SQ = ns.SPECIAL_QUESTS",
+    "for _, c in ipairs(SQ and SQ.chains or {}) do",
+    "  if c.n == 267369 then c.q = c.q:gsub(\"95036\", \"95036/95042\"); c.within = { [95042] = 95036 } end",
+    "end",
+    "if SQ then",
+    "  SQ.quests[95042] = \"Seeking the Kor Gem|20|Ulric Frostveil|1440|11.8|34.4\"",
+    "  SQ.ends[95042] = \"Ulric Frostveil|1440|11.8|34.4\"",
+    "  SQ.info[95042] = \"25|Bring a Kor Gem to Ulric Frostveil in Ashenvale.\"",
+    "end"]
+EXTRA_FR = {"Starts from a found item": "Part d'un objet trouvé", "Ravenholdt Guard": "Garde de Ravenholdt"}
 KNOWN = {1951, 1952}
 q = lambda s: '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'  # noqa: E731
 
@@ -106,7 +125,7 @@ def main():
             info.setdefault(i, [f[2], mask, f[7], f[8], [], f[9] or (f[10].strip() if i in LEAD else "")])[4].append((names.get(at[2], ""), mp, at[0], at[1]))
     for i, (lvl, side, one, excl, near) in EXTRA.items():
         if i not in info:
-            info[i] = [lvl, SIDE.get(side, 0), one, "", info[near][4] if near else [("", "", "", "")], excl]
+            info[i] = [lvl, SIDE.get(side, 0), one, "", [near] if isinstance(near, tuple) else info[near][4] if near else [("", "", "", "")], excl]
     for i, home in HOME.items():
         info[i][1] = (info[i][1] or 2 ** 40 - 1) & (home | SKY)
     used, gone = [], []
@@ -147,7 +166,8 @@ def main():
     byname = {v: k for k, v in names.items()}
     fr[byname.get("Dead Drop")] = "Point de dépôt"  # (« Piquet boîte morte » dans la base : mot à mot ; nom de Wowhead Forever)
     people = sorted({info[i][4][0][0] for i in set(used) if i in info} - {""})
-    rows = [(n, fr[byname[n]]) for n in people if fr.get(byname.get(n)) and fr[byname[n]] != n]
+    rows = [(n, EXTRA_FR.get(n) or fr[byname[n]]) for n in people if EXTRA_FR.get(n) or fr.get(byname.get(n)) and fr[byname[n]] != n]
+    out += KOR
     out += ['if GetLocale and GetLocale() == "frFR" and ns.CLASS_QUEST_NAMES_FR then', "  local N = ns.CLASS_QUEST_NAMES_FR",
             "  for en, fr in pairs({"] + [f"    [{q(a)}] = {q(b)}," for a, b in rows] + ["  }) do N[en] = N[en] or fr end", "end"]
     (ROOT / "FORGEVER_Quetes/ClassQuestsForever.lua").write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")

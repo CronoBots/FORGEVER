@@ -39,7 +39,7 @@ local function rankRow(line, st, rank, max)
     .. (first and "." or ns.FrEn(", dès " .. st.from .. " de compétence.", ", from skill " .. st.from .. "."))
   return { key = "planr:" .. st.rank, id = st.book, title = first and "Apprendre le métier" or ns.FrEn("Apprendre le rang " .. rankName(st.rank), "Learn the " .. rankName(st.rank) .. " rank"), titleColor = done and GREY_T or GOLD_T, quality = 1,
     icon = ICON .. "INV_Misc_Book_11", sub = sub, right = done and "" or st.cost > 0 and M(st.cost) or "", noWish = true,
-    tip = t and "Clic : me guider jusque-là" or nil, onClick = t and function() ns.GoTo(t.map, t.x, t.y, t.name, true) end or nil }
+    tip = t and "Clic : m'y emmener" or nil, onClick = t and function() ns.GoTo(t.map, t.x, t.y, t.name, true) end or nil }
 end
 local function craftRow(st, rank, frozen)
   local e = st.e
@@ -87,7 +87,7 @@ local function gatherRow(st)
     local b = st.beast
     d.title, d.icon = b.name, ICON .. "INV_Misc_Pelt_Wolf_01"
     d.sub = span .. " · " .. mapName(b.map) .. " · " .. ns.FrEn("niveaux " .. b.lo .. " à " .. b.hi, "levels " .. b.lo .. " to " .. b.hi)
-    d.tip, d.onClick = "Clic : me guider jusque-là", function() ns.GoTo(b.map, b.x, b.y, b.name, true) end
+    d.tip, d.onClick = "Clic : m'y emmener", function() ns.GoTo(b.map, b.x, b.y, b.name, true) end
   elseif st.water then
     d.title, d.icon = table.concat(z, ", "), ICON .. "Trade_Fishing"
     d.sub = span .. ns.FrEn(" · avec " .. st.water .. " de compétence, aucun poisson ne s'échappe", " · with skill " .. st.water .. ", no fish gets away")
@@ -377,7 +377,7 @@ function ns._ProfPlan(profs)
     toolButton(n, "Arrêter le suivi", 150, function() ns:PlanGuideStop(); again() end); n = n + 1
     toolButton(n, "Refaire le plan", 150, function() ns:PlanGuideStart(line, to); again() end).tip = "Recalcule le chemin avec les prix d'aujourd'hui"; n = n + 1
   else
-    toolButton(n, "Suivre à l'écran", 150, function() ns:PlanGuideStart(line, to, plan); again() end, true, "secondary").tip = "Une petite fenêtre te dit quoi faire, étape par étape, et avance avec toi"; n = n + 1
+    toolButton(n, "Suivre", 150, function() ns:PlanGuideStart(line, to, plan); again() end, true, "secondary").tip = "Une petite fenêtre te dit quoi faire, étape par étape, et avance avec toi"; n = n + 1
     local choices, has = {}, false
     for _, t in ipairs(targets) do choices[#choices + 1] = { t, tostring(t) }; has = has or t == to end
     if not has then table.insert(choices, 1, { to, tostring(to) }) end

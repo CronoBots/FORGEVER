@@ -3,4 +3,7 @@
 - **Marteau de Zul'Farrak** : ses deux étapes rejoignent la page des accès, pour appeler Gahz'rilla.
 - **Étapes corrigées** : Scholomance montre les quêtes de ton camp, Axtroz vient après les trois autres crânes, et la clé des égouts de Dalaran mène au bon endroit.
 - **Quêtes de donjon, suites complètes** : toutes les quêtes à faire avant s'affichent dans l'ordre, même quand plusieurs sont demandées à la fois. Les quêtes facultatives qui y mènent sont dites aussi.
-- **Quêtes de classe** : quatre suites en plus, l'Épée du deuil (paladin), l'Œil de Bhossca (voleur), la Métamorphose : cochon (mage) et l'Orbe de Soran'ruk (démoniste).
+- **Un seul bouton pour te guider** : « Suivre » met l'objectif sous tes quêtes et lance la flèche. Pour un simple lieu, c'est « M'y emmener ». Suis un donjon depuis ses quêtes et tu vas les prendre une par une, puis à l'entrée.
+- **Accès : reste à faire, personnages, groupe** : vois ce qu'il te reste, le plus avancé d'abord, puis les accès de tous tes personnages et de ton groupe. Dans le groupe, ceux qui ont FORGEVER voient aussi les tiens ; tu peux le couper dans Réglages › Donjons et raids.
+- **Accès à ta main** : masque ceux qui ne t'intéressent pas, et prépare en un clic l'annonce d'un accès terminé à ta guilde.
+- **Quêtes de classe** : cinq suites en plus, l'Épée du deuil (paladin), l'Œil de Bhossca et Ravenholdt (voleur), la Métamorphose : cochon (mage) et l'Orbe de Soran'ruk (démoniste). La gemme de Kor rejoint la suite du paladin de la Horde.

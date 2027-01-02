@@ -411,6 +411,12 @@ P("bossShare", function()
     { icon = I .. "INV_Misc_Bone_HumanSkull_01", text = L("Deuxième boss", "Second boss"), right = soft(L("à faire", "to do")) } },
     caption = L("Dit par un membre du groupe qui a l'addon.", "Told by a group member who has the addon.") }
 end)
+P("accessShare", function()
+  return { kind = "list", title = L("Mon groupe", "My group"), rows = {
+    { icon = I .. "INV_Misc_Key_03", text = L("Toi", "You"), right = green(L("accès fait", "access done")) },
+    { icon = I .. "INV_Misc_Key_03", text = L("Un membre du groupe", "A group member"), right = gold("5 / 14") } },
+    caption = L("Demandé seulement quand tu ouvres la page.", "Asked only when you open the page.") }
+end)
 P("instanceLimit", function()
   return { kind = "msg", lines = { L("Stratholme : 5 entrées en une heure,", "Stratholme: 5 entries in an hour,"), L("le maximum permis par le jeu.", "the most the game allows."),
     L("La suivante sera possible à 21:40.", "The next one will be possible at 21:40.") } }

@@ -180,7 +180,7 @@ local function repText(a)
   end
 end
 ns._HerRepText = repText -- (tests)
-local followRow -- (plus bas : « Suivre à l'écran »)
+local followRow -- (plus bas : « Suivre »)
 local few = false -- (quatre défis au plus dans la catégorie : ceux qui restent à faire sont dépliés)
 local function achRow(a, list)
   local v, goal, crit
@@ -482,9 +482,9 @@ end
 function followRow(list, a)
   if a.done or not (ns.HerCanFollow and ns.HerCanFollow()) then return end
   local on = ns.HerFollowed(a.id)
-  list[#list + 1] = { title = on and FrEn("Ne plus suivre à l'écran", "Stop tracking on screen") or FrEn("Suivre à l'écran, sous tes quêtes", "Track on screen, under your quests"),
+  list[#list + 1] = { title = on and FrEn("Ne plus suivre", "Stop tracking") or FrEn("Suivre", "Track"),
     titleColor = GOLD, quality = 1, noWish = true, indent = 26, icon = on and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\Icons\\INV_Misc_Map_01",
-    tip = on and FrEn("Clic : le retirer de tes objectifs", "Click: remove it from your goals") or FrEn("Ses étapes s'affichent sous tes quêtes ; un clic dessus lance la flèche.", "Its steps show under your quests; click them to start the arrow."),
+    tip = on and FrEn("Clic : le retirer de tes objectifs", "Click: remove it from your goals") or FrEn("Ses étapes sous tes quêtes, avec la flèche", "Its steps under your quests, with the arrow"),
     onClick = function() ns.HerToggle(a.id); ns:ShowHub(hub.secView) end }
 end
 local STEPS_MAX = 12

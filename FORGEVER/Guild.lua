@@ -1421,6 +1421,27 @@ local function attStepString(rec)
   return table.concat(s, ",")
 end
 ns.AttStepString = attStepString
+-- Les mêmes, entre membres d'un groupe (AccesGroupe.lua)
+function ns.AttEncode(rec) return attString(rec) .. "~" .. attStepString(rec) end
+function ns.AttDecode(s)
+  local att = {}
+  for i, a in ipairs(ns.ATTUNEMENTS) do att[a.key] = s:sub(i, i) == "1" end
+  return att
+end
+-- (nombres seulement, bornés à la longueur de la chaîne ; nil : absents, versions avant 3.5)
+function ns.AttStepDecode(s)
+  if not (s and s:match("^[%d,]+$")) then return nil end
+  local out, i = {}, 0
+  for n in (s .. ","):gmatch("(%d*),") do
+    i = i + 1
+    local a = ns.ATTUNEMENTS[i]
+    if not a then break end
+    local steps = a.steps and (a.steps[1] and a.steps or a.steps.Alliance) or {}
+    local maxN = math.max(#steps, (a.steps and a.steps.Horde and #a.steps.Horde) or 0)
+    out[a.key] = math.min(tonumber(n) or 0, maxN)
+  end
+  return out
+end
 -- Spécialisations de métier (19e champ, 3.8) : « métier=spé,… » ; ignoré par les versions plus anciennes
 local function profSpecString(rec)
   local t = {}
@@ -1521,27 +1542,14 @@ end
 local function decodeRecord(s)
   local f = { strsplit("^", s) }
   if #f < 15 then return nil end
-  local att = {}
-  for i, a in ipairs(ns.ATTUNEMENTS) do att[a.key] = f[10]:sub(i, i) == "1" end
+  local att = ns.AttDecode(f[10])
   local profs = {}
   for p in (f[15] or ""):gmatch("[^,]+") do
     local n, r, m = p:match("^(.-):(%d+):(%d+)$")
     if n and #profs < 12 then profs[#profs + 1] = { n = clean(n, 40) or "?", r = math.min(tonumber(r) or 0, 999), m = math.min(tonumber(m) or 0, 999) } end
   end
   -- Étapes faites (16e champ, absent des versions avant 3.5) : nombres seulement, bornés à la longueur de la chaîne
-  local attStep
-  if f[16] and f[16]:match("^[%d,]+$") then
-    attStep = {}
-    local i = 0
-    for n in (f[16] .. ","):gmatch("(%d*),") do
-      i = i + 1
-      local a = ns.ATTUNEMENTS[i]
-      if not a then break end
-      local steps = a.steps and (a.steps[1] and a.steps or a.steps.Alliance) or {}
-      local maxN = math.max(#steps, (a.steps and a.steps.Horde and #a.steps.Horde) or 0)
-      attStep[a.key] = math.min(tonumber(n) or 0, maxN)
-    end
-  end
+  local attStep = ns.AttStepDecode(f[16])
   -- Équipement (17e champ, 3.5) : « objet.enchantement » × 19 au plus ; JcJ (18e) : « hk.rang » ; sinon ignorés
   local gear = f[17]
   if not (gear and gear:match("^[%d.,]*$") and select(2, gear:gsub(",", "")) < GEAR_SLOTS and #gear <= 19 * 14) then gear = nil end

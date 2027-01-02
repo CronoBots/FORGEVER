@@ -521,11 +521,16 @@ end
 -- Ce que dit l'écran après un clic (jamais sans clic : rien n'est écrit tout seul)
 function G.follow(kind, id, quiet)
   local ok, why = G.add(kind, id)
-  if quiet then return ok, why end
+  if quiet == true then return ok, why end
   local name = ""
   if kind == "item" then name = itemName(id)
   elseif G.kinds[kind] then local o = G.steps({ kind = kind, id = id }); name = o.name or o.title or "" end
-  if ok then ns.Notice(string.format(L("%s : suivi à l'écran, sous tes quêtes.", "%s: tracked on screen, under your quests."), name), true)
+  if ok then
+    ns.Notice(string.format(L("%s : suivi à l'écran, sous tes quêtes.", "%s: tracked on screen, under your quests."), name), true)
+    -- (02/01/2027, « utilité d'avoir guidage et suivre ? » : suivre, c'est aussi partir ; la flèche va à la première étape)
+    -- (« here » : une zone proposée d'elle-même décide seule de la flèche, elle ne remplace pas ta destination)
+    local g = quiet ~= "here" and find(kind, id)
+    if g and G.steps(g).at then G.go(g, true) end
   elseif why == "full" then ns.Notice(G.fullText(), true)
   elseif why == "owned" then ns.Notice(string.format(L("%s : tu l'as déjà.", "%s: you already have it."), name), true) end
   return ok, why
@@ -584,13 +589,9 @@ function G.go(g, quiet, auto, step)
   return true
 end
 -- Suivre ou ne plus suivre, d'un bouton d'une page de FORGEVER : son texte, et ce que fait le clic
-function G.toggleLabel(kind, id) return G.has(kind, id) and L("Ne plus suivre", "Stop tracking") or L("Suivre comme une quête", "Track as a quest") end
+function G.toggleLabel(kind, id) return G.has(kind, id) and L("Ne plus suivre", "Stop tracking") or L("Suivre", "Track") end
 function G.toggle(kind, id)
-  if not G.has(kind, id) then
-    local ok = G.follow(kind, id)
-    if ok then local g = find(kind, id); if g and G.steps(g).at then G.go(g, true) end end
-    return ok
-  end
+  if not G.has(kind, id) then return (G.follow(kind, id)) end
   local g = find(kind, id)
   local name = G.steps(g).title or ""
   G.drop(g)
@@ -723,6 +724,7 @@ local late = false -- quelque chose a changé pendant un combat : relu à la fin
 local function inCombat() return InCombatLockdown and ask(InCombatLockdown) == true end
 local groupSize = -1
 local function soon(event, id, ok)
+  if (event == "QUEST_ACCEPTED" or event == "QUEST_TURNED_IN" or event == "QUEST_REMOVED") and G.forgetPrep then G.forgetPrep() end
   if event == "PLAYER_ENTERING_WORLD" then tidy() end
   if event == "GROUP_ROSTER_UPDATE" then
     -- (annoncé sans cesse en raid : seul le nombre de joueurs compte ici)

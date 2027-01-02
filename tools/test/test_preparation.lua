@@ -1,5 +1,5 @@
 -- Quêtes d'un donjon : celles à prendre avant d'entrer, la plus proche d'abord, première étape d'une suite, repère sur la
--- carte, « Me guider », quêtes enlevées puis remises, niveau trop bas, page et menu
+-- carte, « Suivre », quêtes enlevées puis remises, niveau trop bas, page et menu
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "WARRIOR", level = 18, faction = "Horde", name = "Drakotan" }
 CLOCK = 1000
@@ -123,9 +123,49 @@ for off = 0, 80 do
 end
 check("elle est dans « Enlevées de la liste »", back and back.part[1] == "hidden")
 if back then back._scripts.OnClick(back, "RightButton"); check("clic droit : remise", #ns:DungeonPrep(zid).hidden == 0) end
-local guide; for _, b in ipairs(hub.toolButtons) do if b._shown and clean(b.text._text):find("Me guider", 1, true) then guide = b end end
-check("« Me guider » sur la page, et l'infobulle l'explique", guide and tostring(guide.tip):find("repère", 1, true))
-if guide then guide._scripts.OnClick(guide); check("me guider : en route", ns:PrepGuiding() == zid); ns:PrepGuide(false) end
+-- « Suivre » depuis l'onglet des quêtes (02/01/2027) : un seul bouton ; les quêtes à prendre l'une après l'autre, puis l'entrée
+do
+  local G = ns.Goals
+  local function button(t) for _, b in ipairs(hub.toolButtons) do if b._shown and clean(b.text._text) == t then return b end end end
+  hub.instTab = "quests"; ns:ShowHub("instances")
+  check("plus de « Me guider » : un seul « Suivre »", not button("Me guider") and button("Suivre") and tostring(button("Suivre").tip):find("l'une après l'autre", 1, true))
+  PIN = nil
+  button("Suivre")._scripts.OnClick(button("Suivre"))
+  local g, first = G.get("inst", zid), ns:DungeonPrep(zid).take[1]
+  check("suivi : l'objectif est là et la flèche part vers la première quête", g and g.quests and PIN and PIN.m == first.at.map, PIN and PIN.m)
+  check("… dite en tête de ses étapes", clean(G.steps(g).steps[1].text):find(first.stepName or first.name, 1, true) ~= nil, G.steps(g).steps[1].text)
+  check("… et le bouton propose d'arrêter", button("Ne plus suivre") ~= nil and not button("Suivre"))
+  -- Chaque quête prise mène à la suivante ; à la fin, l'entrée du donjon
+  local seen, n, again = {}, 0, false
+  for _ = 1, 80 do
+    local r = ns:DungeonPrep(zid)
+    if #r.take == 0 then
+      local moved = false
+      for _, x in ipairs(r.log) do if x.onStep then ON[x.step] = nil; DONE[x.step] = true; moved = true end end
+      if not moved then break end
+      ns:InvalidateCaches(); FireEvent("QUEST_TURNED_IN", 1); RunTimers(); RunTimers()
+    else
+      local t = clean(G.steps(g).steps[1].text); local hit
+      for _, x in ipairs(r.take) do if t:find("« " .. (x.stepName or x.name) .. " »", 1, true) then hit = x end end
+      if not hit then check("l'étape montrée est une quête à prendre", false, t) break end
+      if seen[hit.step] then again = true end
+      seen[hit.step] = true; n = n + 1; ON[hit.step] = true
+      FireEvent("QUEST_ACCEPTED", hit.step); RunTimers(); RunTimers()
+    end
+  end
+  local o = G.steps(g)
+  check("toutes prises une fois chacune (" .. n .. ")", n > 1 and not again)
+  check("puis l'entrée du donjon, et la flèche y mène", o.at and G.entrance(zid) and o.at.map == G.entrance(zid).map and PIN and PIN.m == o.at.map, o.steps[1].text)
+  button = button("Ne plus suivre"); button._scripts.OnClick(button)
+  check("arrêté", not G.has("inst", zid))
+  for k in pairs(ON) do ON[k] = nil end; for k in pairs(DONE) do DONE[k] = nil end
+  ns:InvalidateCaches(); G.forgetPrep()
+  -- Objectifs coupés : la flèche seule, du même nom
+  ns:SetConfort("goals", false); ns:ShowHub("instances")
+  local b; for _, x in ipairs(hub.toolButtons) do if x._shown and clean(x.text._text):find("Suivre", 1, true) then b = x end end
+  b._scripts.OnClick(b); check("objectifs coupés : « Suivre » guide quand même", ns:PrepGuiding() == zid); ns:PrepGuide(false)
+  ns:SetConfort("goals", true)
+end
 -- Ouverte par la recherche : la quête demandée est choisie et visible
 do
   local last; for _, q in ipairs(ns:InstanceQuests(zid)) do last = q end
@@ -135,7 +175,7 @@ end
 hub.instTab = "boss"; ns:ShowHub("instances")
 check("boss : plus rien de la page des quêtes", not v.go._shown and not v.rewardHead._shown and not v.questRows[1]._shown)
 fiche()
--- « Me guider » : repère sur la première, puis seul sur la suivante quand elle est prise
+-- Sans les objectifs : repère sur la première, puis seul sur la suivante quand elle est prise
 SCREEN = {}; PIN = nil
 ns:PrepGuide(zid, true)
 local g = ns:DungeonPrep(zid).take[1]

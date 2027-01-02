@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- Flèche à l'écran vers la quête que tu suis ou ton repère sur la carte : direction, distance, temps qui reste.
--- La destination est celle que le jeu suit déjà (clic sur une quête, repère posé sur la carte, « Me guider ») : rien à
+-- La destination est celle que le jeu suit déjà (clic sur une quête, repère posé sur la carte, « M'y emmener ») : rien à
 -- régler deux fois. Si elle est loin, le trajet passe par les vols que tu connais, les quais et les passages entre les
 -- zones (LieuxData.lua), et la flèche montre la prochaine étape. À pied, elle suit le relief officiel du jeu (Chemins.lua) :
 -- elle contourne montagnes et ravins.
@@ -177,7 +177,7 @@ local function readTarget()
     local p = ask(C_Map and C_Map.GetUserWaypoint)
     local at = type(p) == "table" and p.position
     if type(at) == "table" and num(p.uiMapID) and num(at.x) and num(at.y) then
-      local g = ns.GoLabel -- (« Me guider », livre, artisan : le nom donné par l'addon)
+      local g = ns.GoLabel -- (« M'y emmener », livre, artisan : le nom donné par l'addon)
       local same = g and g.map == p.uiMapID and math.abs(g.x / 100 - at.x) < 0.002 and math.abs(g.y / 100 - at.y) < 0.002
       return { key = string.format("w%d:%.3f:%.3f", p.uiMapID, at.x, at.y), map = p.uiMapID, x = at.x, y = at.y, name = same and g.label or ns.FrEn("Ton repère", "Your pin") }
     end

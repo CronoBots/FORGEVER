@@ -181,8 +181,8 @@ ns.HerUnfold(736); ns.HerUnfold(62031)
 ns:ShowHub("her:guide")
 local hub = WFOHubFrame
 local function row(t, from) for k = from or 1, #hub.list do if clean(hub.list[k].title) == t then return hub.list[k], k end end end
-local f = row("Suivre à l'écran, sous tes quêtes")
-check("guide : « Suivre à l'écran » sous le défi déplié", f ~= nil)
+local f = row("Suivre")
+check("guide : « Suivre » sous le défi déplié", f ~= nil)
 local s, at = row("Découvre Rocher Rouge")
 local went
 ns.GoTo = function(m, x, y, l) went = l return true end
@@ -192,7 +192,7 @@ local dj = nil
 for _, r in ipairs(hub.list) do if clean(r.title):find("^Termine Les Mortemines") then dj = r end end
 check("guide : un donjon a son entrée, et sa page au clic droit", dj ~= nil and dj.onClick ~= nil and dj.onRightClick ~= nil)
 if f then f.onClick() end
-check("guide : suivi d'un clic, la ligne change", #G.list() == 1 and row("Ne plus suivre à l'écran") ~= nil)
+check("guide : suivi d'un clic, la ligne change", #G.list() == 1 and row("Ne plus suivre") ~= nil)
 ns:ShowHub("her:cat:14778")
 check("catégorie : même chose", row("Exploration de Mulgore") ~= nil)
 G.open(G.list()[1])

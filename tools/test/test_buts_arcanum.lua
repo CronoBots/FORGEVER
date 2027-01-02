@@ -1,4 +1,4 @@
--- Arcanum conseillé sur le casque (01/01/2027, « pas de suivi/guide pour ceci ? ») : bouton « Suivre à l'écran » sur la
+-- Arcanum conseillé sur le casque (01/01/2027, « pas de suivi/guide pour ceci ? ») : bouton « Suivre » sur la
 -- fiche, puis chaque étape de la quête du libram, avec le lieu le plus proche.
 dofile("tools/test/test_drakotan.lua")
 local fails = 0
@@ -22,7 +22,7 @@ ns:ShowHub("gear")
 local hub = WFOHubFrame
 local function panel() hub.selKey, hub.planTab = "slot:1", "detail"; ns:ShowHub("gear"); return hub.detail end
 local p = panel()
-check("fiche du casque : « Suivre à l'écran »", p.primary:IsShown() and p.primary.text:GetText() == "Suivre à l'écran", p.primary.text:GetText())
+check("fiche du casque : « Suivre »", p.primary:IsShown() and p.primary.text:GetText() == "Suivre", p.primary.text:GetText())
 p.primary:GetScript("OnClick")(p.primary)
 check("un clic : suivi", G.has("ench", 1))
 local g = G.list()[1]
@@ -150,10 +150,10 @@ check("chaque arcanum : étapes, étape en cours et lieu", bad == nil, bad)
 -- La fiche une fois suivi
 BEST = { item = 11647, spell = 0, effect = 2543, stats = { AGI = 8 }, name = "x" }; G.changed()
 p = panel()
-check("suivi : « M'y emmener », et « Ne plus suivre »", p.primary.text:GetText() == "M'y emmener" and p.third:IsShown() and p.third.text:GetText() == "Ne plus suivre à l'écran", p.primary.text:GetText())
+check("suivi : « M'y emmener », et « Ne plus suivre »", p.primary.text:GetText() == "M'y emmener" and p.third:IsShown() and p.third.text:GetText() == "Ne plus suivre", p.primary.text:GetText())
 check("verrouiller reste là", p.secondary:IsShown() and p.secondary.text:GetText():find("errouiller", 1, true) ~= nil)
 p.third:GetScript("OnClick")(p.third)
-check("plus suivi", not G.has("ench", 1) and hub.detail.primary.text:GetText() == "Suivre à l'écran")
+check("plus suivi", not G.has("ench", 1) and hub.detail.primary.text:GetText() == "Suivre")
 ns:SetConfort("goals", false); p = panel()
 check("réglage des objectifs coupé : le bouton d'avant", p.primary.text:GetText() == "Voir les BiS")
 if fails > 0 then error(fails .. " échec(s)") end

@@ -73,7 +73,7 @@ local function txt(t) return t._text or t:GetText() end
 local win, t = read()
 check(not t and not (win and win:IsShown()), "flèche sans destination")
 
--- Un repère posé par « Me guider » : le nom donné par l'addon, la distance, la direction
+-- Un repère posé par « M'y emmener » : le nom donné par l'addon, la distance, la direction
 standAt(1411, 50, 50)
 ns.GoTo(1411, 50, 30, "Le forgeron")
 local leg

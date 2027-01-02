@@ -224,7 +224,7 @@ local kept = ns.PlanFollowed()
 PROFS[197][2] = 75; FireEvent("SKILL_LINES_CHANGED"); RunTimers()
 a = ns._PlanNow()
 check("75 : le rang Compagnon, et où l'apprendre", a.title == "Apprends le rang Compagnon" and a.button and a.sub:find("Carte"), a.title .. " / " .. tostring(a.sub))
-click(); check("Me guider : repère posé chez le maître", WENT and WENT[5] == true)
+click(); check("M'y emmener : repère posé chez le maître", WENT and WENT[5] == true)
 PROFS[197][3] = 150; HAVE = {}
 a = ns._PlanNow()
 check("rang appris : la suite", a.title ~= "Apprends le rang Compagnon" and a.next, a.title)
@@ -236,7 +236,7 @@ local craftStep; for _, st in ipairs(kept.steps) do if st.kind == "craft" and st
 if craftStep then
   PROFS[197][2] = craftStep.from; PROFS[197][3] = 300
   a = ns._PlanNow()
-  check("recette à apprendre : dite avant tout, avec le maître", a.title:find("^Apprends : ") and a.button and a.button[1] == "Me guider", a.title)
+  check("recette à apprendre : dite avant tout, avec le maître", a.title:find("^Apprends : ") and a.button and a.button[1] == "M'y emmener", a.title)
   KNOWN[craftStep.spell] = true
   a = ns._PlanNow(); check("apprise : on fabrique", a.title:find(" × "), a.title)
 end
@@ -277,9 +277,9 @@ check("tous les métiers comparés, le moins cher d'abord", n == 9 and prices >=
 ns:OpenPlanPage(164); n = 0
 for _, d in ipairs(rows()) do if tostring(d.key):find("^plan") then n = n + 1 end end
 check("un métier pas appris : son guide quand même", n >= 6, n)
-local follow; for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text._text == "Suivre à l'écran" then follow = b end end
+local follow; for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text._text == "Suivre" then follow = b end end
 follow:GetScript("OnClick")(follow)
-check("bouton « Suivre à l'écran »", ns.PlanFollowed().line == 164 and win()._shown)
+check("bouton « Suivre »", ns.PlanFollowed().line == 164 and win()._shown)
 a = ns._PlanNow(); check("premier pas : apprendre le métier", a.title:find("^Apprends le métier"), a.title)
 local redo; for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text._text == "Refaire le plan" then redo = b end end
 check("page : refaire ou arrêter", redo ~= nil)

@@ -191,7 +191,7 @@ end
 ---------------------------------------------------------------------------
 -- Tout le reste de ce qui s'obtient dans FORGEVER (01/01/2027, « on peut suivre tout ce que l'on veut dans l'addon ?
 -- Décider si on le veut ou pas ») : un donjon ou un raid, un accès, une monture ou une mascotte, le prochain rang PvP, les
--- livres de la bibliothèque. Chacun a son bouton « Suivre comme une quête » sur sa page ; rien ne s'ajoute tout seul.
+-- livres de la bibliothèque. Chacun a son bouton « Suivre » sur sa page ; rien ne s'ajoute tout seul.
 ---------------------------------------------------------------------------
 local I = "Interface\\Icons\\"
 local function hub() return ns.HubEnv and ns.HubEnv.hub end
@@ -238,7 +238,38 @@ local function questsFor(zid)
   end
   return k.take
 end
-G._forgetPrep = function() prep = {} end -- (tests)
+-- (une quête prise, rendue, abandonnée ou retirée de la liste : relue tout de suite)
+function G.forgetPrep() prep = {} end
+-- Suivi depuis l'onglet « Quêtes » d'un donjon (g.quests) : ses quêtes d'abord, l'une après l'autre. Celle où la flèche mène
+-- le reste tant qu'elle est à prendre : une autre devenue plus proche en chemin ne fait pas demi-tour.
+local aimed = {}
+local function questStep(zid)
+  local take = questsFor(zid)
+  local q = take[1]
+  for _, x in ipairs(take) do if x.step == aimed[zid] then q = x end end
+  if q then
+    aimed[zid] = q.step
+    return { text = string.format(L("Prends la quête « %s »", "Take the quest “%s”"), tostring(q.stepName or q.name)), at = spot(q.at, q.giver or q.stepName or q.name),
+      where = (q.giver and q.giver .. " · " or "") .. string.format(L("%d à prendre", "%d to take"), #take) }
+  end
+  local r = call("DungeonPrep", zid)
+  for _, l in ipairs(type(r) == "table" and r.log or {}) do
+    if l.onStep then
+      local p = ask(ns.QuestObjectiveSpot, l.step)
+      return { text = string.format(L("Finis d'abord « %s »", "Finish “%s” first"), tostring(l.stepName or l.name)), at = type(p) == "table" and spot(p, l.stepName or l.name) or nil,
+        where = L("Elle est dans ton journal ; la suite vient après", "It is in your log; the rest comes after") }
+    end
+  end
+end
+function G.followQuests(zid)
+  if not G.has("inst", zid) and not G.follow("inst", zid) then return false end
+  local g = G.get("inst", zid)
+  g.quests, aimed[zid] = true, nil
+  G.forgetPrep()
+  G.go(g, true)
+  if ns.PrepWindowFollow then ns.PrepWindowFollow(zid) end -- (petite fenêtre, PrepWindow.lua)
+  return true
+end
 local function bossesOf(zid)
   local index, out = call("InstanceIndex"), {}
   for npc in pairs(type(index) == "table" and index[zid] and index[zid].bosses or {}) do
@@ -290,8 +321,10 @@ function G.kinds.inst(g)
         act = key and function() openAccess(key) end or nil, actText = key and L("Clic : voir ses étapes", "Click: see its steps") or nil })
     end
   end
-  -- Ses quêtes, si tu en veux : dites sans t'y envoyer d'office
-  local take = questsFor(zid)
+  -- Ses quêtes : l'une après l'autre si tu l'as demandé ; sinon dites, sans t'y envoyer d'office
+  local first = g.quests and not G.inside(zid) and questStep(zid)
+  if first then table.insert(o.steps, 1, first); table.insert(all, 1, first) end
+  local take = not g.quests and questsFor(zid) or {}
   if #take > 0 then
     local q = take[1]
     add({ text = string.format(L("Quêtes à prendre avant : %d", "Quests to take first: %d"), #take), quiet = true, at = spot(q.at, q.giver or q.stepName or q.name),
@@ -370,7 +403,7 @@ function G.kinds.att(g)
   if type(p) ~= "table" then o.steps[1] = { text = L("Pas pour ce personnage", "Not for this character") } return o end
   o.name = o.title
   -- (ce que tu as corrigé à la main sur la page des accès passe avant ce que l'addon a lu)
-  local rec = (call("MyChars") or {})[ns.charKey]
+  local rec = (call("MyChars") or {})[ns.GuildMe and ns.GuildMe() or ns.charKey]
   local said = type(rec) == "table" and type(rec.attManual) == "table" and rec.attManual[a.key]
   if said == true or p.done and said ~= false then
     o.done = true

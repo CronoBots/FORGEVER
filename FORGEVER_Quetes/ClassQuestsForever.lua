@@ -34,6 +34,7 @@ for class, list in pairs({
     { "Première mission de voleur|First rogue assignment", 10, "INV_Misc_Note_01", "2205/2206/2218/2238/2239/2241/2242/1859/1885/1963/1858/1886/1898/1899/1978", { any = "2206/2239/2242/1858/1978" } },
     { "Crochetage|Lockpicking", 16, "INV_Misc_Key_03", "2259/2260/2298/2299/2300/2281/2282/1998/1999/2378/2380/2379/2382/2381", { any = "2282/2381" } },
     { "Corne de Xelthos et Œil de Bhossca|Horn of Xelthos and Eye of Bhossca", 20, "INV_Misc_Horn_02", "78261/78307/78676/78699", { any = "78699" } },
+    { "Ravenholdt|Ravenholdt", 24, "INV_Jewelry_Talisman_10", "6681/6701/8249", { again = "6701/8249" } },
     { "Objet de classe (temple d'Atal'Hakkar)|Class item (Temple of Atal'Hakkar)", 50, "INV_Misc_Gem_Emerald_02", "8233/8234/8235/8236", { any = "8236" } },
   },
   PRIEST = {
@@ -208,6 +209,8 @@ for id, row in pairs({
   [5649] = "|5|128|||Ken'jai|1411|42.4|68.8||",
   [5650] = "|5|16|||Dark Cleric Beryl|1420|61.6|52.2||",
   [5651] = "|5|16|||Dark Cleric Duesten|1420|31.1|66.0||",
+  [6681] = "|24|0|||Starts from a found item|||||",
+  [6701] = "|24|0|6681||Ravenholdt Guard|1416|81.5|76.9||",
   [7562] = "|60|0|||Spackle Thornberry|1453|39.5|84.5||",
   [7563] = "|60|0|||Mor'zul Bloodbringer|1428|12.7|31.6||",
   [7564] = "|60|0|7563||Mor'zul Bloodbringer|1428|12.7|31.6||",
@@ -220,6 +223,7 @@ for id, row in pairs({
   [8234] = "|50|0|||Lord Jorach Ravenholdt|1416|86.0|78.9||",
   [8235] = "|50|0|8234||Archmage Xylem|1447|29.3|40.2||",
   [8236] = "|50|0|8235||Archmage Xylem|1447|29.3|40.2||",
+  [8249] = "|50|0|||Fahrad|1416|84.5|80.3||",
   [8250] = "|50|0|||Maginor Dumas|1453|49.3|87.8||",
   [8251] = "|50|0|||Archmage Xylem|1447|29.3|40.2||",
   [8252] = "|50|0|8251||Archmage Xylem|1447|29.3|40.2||",
@@ -331,6 +335,16 @@ for id, row in pairs({
   [99187] = "|50|8589934770|||Knight of Mourning|1420|17.6|67.6||",
 }) do if not I[id] then I[id] = row end end
 if I[2607] then I[2607] = I[2607]:gsub("|||Master Mathias", "|2359||Master Mathias") end
+-- Gemme de Kor : pendant « A Moon-Kissed Blade », dans la suite du paladin de la Horde
+local SQ = ns.SPECIAL_QUESTS
+for _, c in ipairs(SQ and SQ.chains or {}) do
+  if c.n == 267369 then c.q = c.q:gsub("95036", "95036/95042"); c.within = { [95042] = 95036 } end
+end
+if SQ then
+  SQ.quests[95042] = "Seeking the Kor Gem|20|Ulric Frostveil|1440|11.8|34.4"
+  SQ.ends[95042] = "Ulric Frostveil|1440|11.8|34.4"
+  SQ.info[95042] = "25|Bring a Kor Gem to Ulric Frostveil in Ashenvale."
+end
 if GetLocale and GetLocale() == "frFR" and ns.CLASS_QUEST_NAMES_FR then
   local N = ns.CLASS_QUEST_NAMES_FR
   for en, fr in pairs({
@@ -371,8 +385,10 @@ if GetLocale and GetLocale() == "frFR" and ns.CLASS_QUEST_NAMES_FR then
     ["Priestess Anetta"] = "Prêtresse Anetta",
     ["Priestess Josetta"] = "Prêtresse Josetta",
     ["Quel'ana Quickgale"] = "Quel'ana Vent-Vif",
+    ["Ravenholdt Guard"] = "Garde de Ravenholdt",
     ["Renzik \"The Shiv\""] = "Renzik \"le kriss\"",
     ["Seena Skybreaker"] = "Seena Briseciel",
+    ["Starts from a found item"] = "Part d'un objet trouvé",
     ["Tanis Alderwood"] = "Tanis Aulnebois",
     ["Wrenix the Wretched"] = "Wrenix le Misérable",
   }) do N[en] = N[en] or fr end

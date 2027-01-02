@@ -1,5 +1,5 @@
 -- Lot A1 (revue OneForAll, 12/12/2026) : préparation d'un donjon — repère sur l'objectif d'une quête en cours (page et
--- « Me guider »), petite fenêtre qui suit la préparation (réglage coupé au départ), « Tout remettre »
+-- « Suivre »), petite fenêtre qui suit la préparation (réglage coupé au départ), « Tout remettre »
 dofile("tools/test/test_drakotan.lua")
 local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
@@ -43,7 +43,7 @@ v.objective:GetScript("OnClick")(v.objective)
 local p = PINS[#PINS]
 check("… pose un repère sur l'objectif et ouvre la carte", p and p.map == spot.map and p.open == true)
 
--- « Me guider » : rien à prendre, une étape à finir dans ton journal → repère sur son objectif
+-- « Suivre » : rien à prendre, une étape à finir dans ton journal → repère sur son objectif
 -- (Stratholme : la quête 6135 dans le journal, elle mène à la quête 6163 du donjon ; son lieu est donné ici)
 LOGLIST = { 6135 }; relog()
 local realSpot = ns.QuestObjectiveSpot
@@ -70,7 +70,7 @@ ns:PrepGuide(false)
 ns:PrepReset()
 ns.QuestObjectiveSpot = realSpot
 
--- Petite fenêtre : coupée au départ ; allumée, elle suit « Me guider »
+-- Petite fenêtre : coupée au départ ; allumée, elle suit « Suivre »
 LOGLIST = {}; DONE = {}; relog()
 check("réglage « Petite fenêtre de préparation » coupé au départ, dans les nouveautés", ns:Confort("prepWindow") == false and (function()
   for _, k in ipairs(ns.NEW_FEATURES) do if k == "prepWindow" then return true end end end)())

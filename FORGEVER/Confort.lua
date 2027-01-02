@@ -103,7 +103,7 @@ ns.CONFORT_PLAN = {
   donjons = {
     { "Recherche de groupe", "groupFinder" },
     { "Avant d'entrer", "prepWindow" },
-    { "Dans l'instance", "dungeonWindow", "bossAlert", "wfoDungeon", "targetMark", "bossShare", "instanceLimit" },
+    { "Dans l'instance", "dungeonWindow", "bossAlert", "wfoDungeon", "targetMark", "bossShare", "accessShare", "instanceLimit" },
     { "Butin du groupe", "rollAdvice", "rollMarks", "rollWindow", "raidReserve" },
   },
   jcj = {

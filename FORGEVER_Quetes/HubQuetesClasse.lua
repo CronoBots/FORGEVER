@@ -106,12 +106,14 @@ end
 local RAID_START = { [7632] = 2717, [7621] = 2717 }
 function ns:ClassMilestone(m, races, done)
   done = done or questDone
-  local list, isPre = {}, {}
+  -- (quêtes qui se refont sans fin, m[5].again : montrées, jamais comptées ni attendues)
+  local list, isPre, again, repeats = {}, {}, {}, {}
+  for _, id in ipairs(ids(m[5] and m[5].again)) do repeats[id] = true end
   for _, id in ipairs(ids(m[4])) do
     local i = ns.ClassQuestInfo(id)
     local ok = false
     if i then for _, r in ipairs(races) do if hasBit(i.mask, r) then ok = true; break end end end
-    if ok then list[#list + 1] = i end
+    if ok and not repeats[id] then list[#list + 1] = i elseif ok then again[#again + 1] = i end
   end
   local inList = {}
   for _, i in ipairs(list) do inList[i.id] = true end
@@ -153,7 +155,7 @@ function ns:ClassMilestone(m, races, done)
   local soon
   local first = list[1] and RAID_START[list[1].id]
   if first and nDone == 0 and not onQuest(list[1].id) and ns.InstanceOpen and ns:InstanceOpen(first) == false then soon, nextQ = first, nil end
-  return { quests = list, done = nDone, finished = finished or (#list > 0 and nDone == #list), next = nextQ, soon = soon }
+  return { quests = list, done = nDone, finished = finished or (#list > 0 and nDone == #list), next = nextQ, soon = soon, again = again }
 end
 
 local S = {}
@@ -235,6 +237,12 @@ local function milestoneRows(list, class, races, q)
             sub = (who or ns.Tr("donneur pas encore connu")) .. (where and (" · " .. where) or ""), right = state,
             tip = LINK_TIP, onClick = orLink(i.id, i.name, (not d) and goGiver(i.giver, i.map, i.x, i.y) or nil) }
         end
+        for _, i in ipairs(st.again) do
+          local who, where = person(i.giver), placeText(i.map, i.x, i.y)
+          local wait = not ready(i, questDone) and ns.FrEn("après la suite", "after the chain") or i.lvl > lvl and string.format(ns.FrEn("niveau %d", "level %d"), i.lvl) or nil
+          list[#list + 1] = { indent = 24, title = title(i.id, i.name), icon = "Interface\\GossipFrame\\AvailableQuestIcon", quality = 1, sub = (who or ns.Tr("donneur pas encore connu")) .. (where and (" · " .. where) or ""),
+            right = onQuest(i.id) and ("|cffffd100" .. ns.Tr("en cours") .. "|r") or wait or ns.FrEn("à refaire sans fin", "repeatable"), tip = LINK_TIP, onClick = orLink(i.id, i.name, goGiver(i.giver, i.map, i.x, i.y)) }
+        end
       end
     end
   end
@@ -251,7 +259,9 @@ local function specialRows(list, class, q)
     if (not c.side or not fac or c.side == fac) and (not c.cls or c.cls == class) then
       local steps = ids(c.q)
       local nDone = 0
-      for _, id in ipairs(steps) do if questDone(id) then nDone = nDone + 1 end end
+      -- (une quête qui se refait, à l'intérieur d'une autre : faite quand l'autre l'est, le jeu ne le retient pas)
+      local function stepDone(id) local over = c.within and c.within[id]; return questDone(id) or over and questDone(over) or false end
+      for _, id in ipairs(steps) do if stepDone(id) then nDone = nDone + 1 end end
       sum.n = sum.n + 1
       if nDone == #steps then sum.done = sum.done + 1 elseif nDone > 0 then sum.on = sum.on + 1 end
       local key = "sq:" .. ci
@@ -270,7 +280,7 @@ local function specialRows(list, class, q)
             local giver, map, x, y = p[3], tonumber(p[4]), tonumber(p[5]), tonumber(p[6])
             if at then giver, map, x, y = at[1], tonumber(at[2]), tonumber(at[3]), tonumber(at[4]) end
             local e = (SQ.ends or {})[id] and split(SQ.ends[id], "|")
-            local d = questDone(id)
+            local d = stepDone(id)
             local bits = {}
             if person(giver) then bits[#bits + 1] = ns.Tr("début") .. " : " .. person(giver) .. (placeText(map, x, y) and (" · " .. placeText(map, x, y)) or "") end
             if e and person(e[1]) then bits[#bits + 1] = ns.Tr("rendre") .. " : " .. person(e[1]) end

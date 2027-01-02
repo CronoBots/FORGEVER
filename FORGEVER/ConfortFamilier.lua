@@ -65,6 +65,7 @@ ns.ConfortDefine("jcj", "Pendant la partie", {
 ns.ConfortDefine("donjons", "Dans l'instance", {
   { key = "instanceLimit", label = "Limite d'entrées dans une instance", desc = "Un mot à l'écran à la cinquième entrée en une heure, le maximum du jeu, avec l'heure de la suivante.", def = true },
   { key = "bossShare", label = "Boss vaincus dits au groupe", desc = "Un membre du groupe qui a l'addon arrive en route : sa fenêtre coche les boss déjà tombés, et la tienne aussi. Rien dans la discussion.", def = true },
+  { key = "accessShare", label = "Accès dits au groupe", desc = "Un membre du groupe qui a l'addon peut voir où tu en es de tes accès, et toi des siens : Accès aux raids › Mon groupe. Rien dans la discussion.", def = true },
   { key = "dungeonWindow", opt = "dungeonWindow", label = "Ouvrir la fenêtre du donjon en entrant", desc = "Une petite fenêtre avec les boss et le butin qui t'améliore." },
   { key = "dwLock", parent = "dungeonWindow", label = "Fenêtre du donjon verrouillée", desc = "Elle ne bouge plus quand tu la glisses, et sa taille non plus.", def = false, changed = look, ofa = "runTracker.locked" },
   { key = "dwScale", parent = "dungeonWindow", kind = "choice", label = "Taille de la fenêtre du donjon", desc = "Aussi en tirant son coin en bas à droite.", def = 100, changed = look,

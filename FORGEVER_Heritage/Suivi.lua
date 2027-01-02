@@ -26,7 +26,7 @@ local function call(name, ...) return ask(ns[name], ns, ...) end
 local function game(name, ...) return ask(rawget(_G, name), ...) end
 
 ns.ConfortDefine("cadres", "Objectifs à l'écran", {
-  { key = "goalsHeritage", parent = "goals", label = "Suivre un défi d'héritage", desc = "Dans le guide d'évolution, « Suivre à l'écran » met un défi sous tes quêtes, avec ses étapes et la flèche vers la suivante.", def = true },
+  { key = "goalsHeritage", parent = "goals", label = "Suivre un défi d'héritage", desc = "Dans le guide d'évolution, « Suivre » met un défi sous tes quêtes, avec ses étapes et la flèche vers la suivante.", def = true },
   { key = "goalsZone", parent = "goalsHeritage", label = "Proposer d'explorer la zone où tu es", desc = "Il te manque des lieux dans la zone où tu arrives : une ligne sous tes quêtes propose de les suivre, et y reste tant que tu es dans la zone. Sa croix : plus jamais pour cette zone.", def = true },
   { key = "goalsZoneMap", parent = "goalsHeritage", label = "Bouton « Explorer » sur la carte", desc = "Sur la carte du monde, à côté des boutons FORGEVER : les lieux qui te manquent dans la zone affichée, et un clic pour les suivre.", def = true },
 })
@@ -434,7 +434,7 @@ local function myMap() return num(ask(C_Map and C_Map.GetBestMapForUnit, "player
 function ns.HerExplore(id, on)
   local g = G.get("her", id)
   if not on then if g then G.trackSay(g, false) end return false end
-  if not G.has("her", id) then aim[id] = nil; if not G.follow("her", id) then return false end end
+  if not G.has("her", id) then aim[id] = nil; if not G.follow("her", id, "here") then return false end end
   g = G.get("her", id)
   local p = places(id)
   if g and p and p.map == myMap() and not hasPin() then G.go(g) end
