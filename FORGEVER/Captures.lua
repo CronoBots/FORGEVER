@@ -17,6 +17,7 @@ local function stop(why)
   local n = #(ns.db.pageShots or {})
   todo = nil; turn = turn + 1
   ev:UnregisterAllEvents()
+  if hub then hub.attView = "tree" end
   if hub and hub:IsShown() and back then ns:ShowHub(back) end
   local skipped = same > 0 and ns.FrEn(" " .. same .. (same > 1 and " pages identiques à une autre sautées." or " page identique à une autre sautée."),
     " " .. same .. (same > 1 and " pages identical to another skipped." or " page identical to another skipped.")) or ""
@@ -56,7 +57,7 @@ end
 local function add(at, key, open)
   if seen[key] then return at end
   seen[key] = true
-  table.insert(todo, at, { key = key, open = open or key == "pets" and ns._PetHome or function() ns:ShowHub(key) end })
+  table.insert(todo, at, { key = key, open = open or key == "pets" and ns._PetHome or key == "attune" and function() hub.attView = "tree"; ns:ShowHub("attune") end or function() ns:ShowHub(key) end })
   return at + 1
 end
 -- Les lignes de gauche que la page ouverte vient de montrer (ses parties), et ses autres vues : juste après elle
@@ -71,6 +72,10 @@ local function more(key)
   end
   if key == "settings" and ns._SettingsRow then
     for i, b in ipairs(ns._SettingsRow()) do at = add(at, "settings:" .. i, function() b:GetScript("OnClick")(b, "LeftButton") end) end
+  end
+  -- (accès aux raids : ses quatre vues, l'arbre d'abord)
+  if key == "attune" then
+    for _, v in ipairs({ "left", "chars", "group" }) do at = add(at, "attune:" .. v, function() hub.attView, hub.attAsked = v, false; ns:ShowHub("attune") end) end
   end
   for _, v in ipairs(HX.VIEWS[key] or {}) do if v[1] ~= key and ns.PageOn(v[1]) then at = add(at, v[1]) end end
 end

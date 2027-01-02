@@ -44,7 +44,7 @@ for _ = 1, 30 do RunTimers() end
 local seen, twice = {}, false
 for _, x in ipairs(ns.db.pageShots) do if seen[x[1]] then twice = x[1] end; seen[x[1]] = true end
 local miss = {}
-for _, k in ipairs({ "home", "gear", "transmog", "talents", "pets", "instances", "g:speed", "pvp", "pvpshop", "g:pvp", "craftsum", "fullset", "books", "g:overview", "settings", "settings:1" }) do if not seen[k] then miss[#miss + 1] = k end end
+for _, k in ipairs({ "home", "gear", "transmog", "talents", "pets", "instances", "attune", "attune:left", "attune:chars", "attune:group", "g:speed", "pvp", "pvpshop", "g:pvp", "craftsum", "fullset", "books", "g:overview", "settings", "settings:1" }) do if not seen[k] then miss[#miss + 1] = k end end
 check("chaque page, une seule fois", #miss == 0 and not twice and shots == #ns.db.pageShots and shots > 40, shots .. " " .. table.concat(miss, " ") .. " " .. tostring(twice))
 check("de retour à l'accueil", WFOHubFrame.page == "home", WFOHubFrame.page)
 local before = shots
