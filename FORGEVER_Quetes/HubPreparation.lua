@@ -524,6 +524,12 @@ function ns._DrawInstQuests(v, zid, keep)
   if value or upTo then
     line("Rapporte", join("  ·  ", value, upTo and upTo < 60 and upTo >= (q.req or 1) and ("de l'expérience jusqu'au niveau " .. upTo) or nil))
   end
+  ns.FullQuestChain(q)
+  if k ~= "done" and k ~= "log" then
+    local t = {}
+    for _, id in ipairs(ns.QuestLeads(q.qid)) do t[#t + 1] = "« " .. (ns._QuestLib.questName(id) or "?") .. " »" end
+    if #t > 0 then line("Peut commencer par", table.concat(t, ", ")) end
+  end
   if q.chain and q.step then line("Suite de quêtes", string.format("étape %d sur %d", q.step, #q.chain)) end
   if ns.isStr(q.obj) then line(first and "Objectif dans le donjon" or "Objectif", q.obj) end
   local note = ns.INST_NOTES and ns.INST_NOTES[q.qid]

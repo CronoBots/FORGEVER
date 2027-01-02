@@ -3854,6 +3854,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Petite fenêtre avec les composants qui manquent, mise à jour quand tu en ramasses"] = "Small window with the missing reagents, updated as you loot them",
   ["Petite fenêtre de préparation"] = "Small preparation window",
   ["Petites aides de jeu, à ton goût"] = "Small gameplay helpers, your way",
+  ["Peut commencer par"] = "Can start with",
   ["Peut contenir"] = "May contain",
   ["Peut l'apprendre"] = "Can learn it",
   ["Peut la fabriquer"] = "Can craft it",

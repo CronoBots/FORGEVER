@@ -24,6 +24,8 @@ MORE = {
     ("ROGUE", 1): ([2360, 2359, 2460], ("any", [2480, 2609])),
     ("PRIEST", 1): ([5640, 94773, 94774, 94775, 94776, 94777, 94778, 94817, 94821, 94822, 94823, 94824], None),
     ("PRIEST", 2): ([94818, 94819, 94820], None),
+    ("WARLOCK", 2): ([1717, 1716, 1472, 1476], ("intro", [1717])),
+    ("WARLOCK", 3): ([2996, 3001], ("intro", [2996, 3001])),
     ("WARLOCK", 7): ([7562, 7563, 7564], ("any", [7631])),
     ("DRUID", 1): ([94911, 94912, 94913, 94914, 94006, 94638], ("any", [6001, 6002, 94638])),
 }
@@ -31,16 +33,19 @@ MORE = {
 # déjà une « quête spéciale ».)
 NEW = {
     "WARRIOR": [
-        ("Armure de guerrier|Warrior's armor", 20, "INV_Chest_Plate06", [1698, 1699, 1702, 1701, 1782, 1705, 1706, 1708, 1709, 1710, 1711,
+        ("Armure de guerrier|Warrior's armor", 20, "INV_Chest_Plate06", [1698, 1699, 1702, 1701, 1782, 1704, 1700, 1703, 1705, 1706, 1708, 1709, 1710, 1711,
          1823, 1824, 1825, 1838, 1848, 1839, 1842, 1843, 1840, 1844, 1845, 1841, 1846, 1847], ("all", [1706, 1709, 1711, 1843, 1845, 1847])),
         (*ATAL, [8417, 8423, 8424, 8425], ("any", [8425]))],
-    "PALADIN": [(*ATAL, [8415, 8414, 8416, 8418], ("any", [8418]))],
+    "PALADIN": [
+        ("Épée du deuil|Sword of Mourning", 50, "INV_Sword_25", [93030, 99187], ("any", [99187])),
+        (*ATAL, [8415, 8414, 8416, 8418], ("any", [8418]))],
     "HUNTER": [(*ATAL, [8151, 8153, 8231, 8232], ("any", [8232]))],
     "ROGUE": [
         ("Première mission de voleur|First rogue assignment", 10, "INV_Misc_Note_01",
          [2205, 2206, 2218, 2238, 2239, 2241, 2242, 1859, 1885, 1963, 1858, 1886, 1898, 1899, 1978], ("any", [2206, 2239, 2242, 1858, 1978])),
         ("Crochetage|Lockpicking", 16, "INV_Misc_Key_03", [2259, 2260, 2298, 2299, 2300, 2281, 2282, 1998, 1999, 2378, 2380, 2379, 2382, 2381],
          ("any", [2282, 2381])),
+        ("Corne de Xelthos et Œil de Bhossca|Horn of Xelthos and Eye of Bhossca", 20, "INV_Misc_Horn_02", [78261, 78307, 78676, 78699], ("any", [78699])),
         (*ATAL, [8233, 8234, 8235, 8236], ("any", [8236]))],
     "PRIEST": [
         ("Habits de prêtre|Priest's garments", 5, "INV_Chest_Cloth_11", [5623, 5624, 5626, 5625, 5622, 5621, 5649, 5648, 5651, 5650],
@@ -48,6 +53,7 @@ NEW = {
         (*ATAL, [8254, 8255, 8256, 8257], ("any", [8257]))],
     "SHAMAN": [(*ATAL, [8410, 8411, 8412, 8413], ("any", [8413]))],
     "MAGE": [
+        ("Métamorphose : cochon|Polymorph: Pig", 60, "Spell_Magic_PolymorphPig", [9362, 9364], ("any", [9364])),
         ("Première mission de mage|First mage assignment", 10, "INV_Misc_Book_09", [1860, 1861, 1879, 1880, 1881, 1882, 1883, 1884, 93791, 93797],
          ("any", [1861, 1880, 1882, 1884, 93797])),
         ("Robe de mage|Mage's robe", 15, "INV_Chest_Cloth_21", [1919, 1920, 1921, 1941, 1959, 1960, 1961, 1962], ("any", [1941, 1962])),
@@ -56,6 +62,7 @@ NEW = {
          ("all", [1952, 1948, 1958])),
         (*ATAL, [8250, 8251, 8252, 8253], ("any", [8253]))],
     "WARLOCK": [
+        ("Orbe de Soran'ruk|Orb of Soran'ruk", 20, "INV_Misc_Orb_03", [1740], ("any", [1740])),
         ("Invocation d'un diablotin|Summon Imp", 1, "Spell_Shadow_SummonImp", [1598, 1599, 1470, 1485, 1499], ("any", [1598, 1599, 1470, 1499])),
         ("Invocation d'un incube|Summon Incubus", 20, "Spell_Shadow_SummonSuccubus", [65602, 65603, 65593, 65597, 65601, 65610, 65604],
          ("any", [65603, 65597, 65604])),
@@ -72,6 +79,8 @@ SKY = 2 ** 32 + 2 ** 33
 HOME = {1598: 1, 1599: 68, 1470: 16, 1485: 130, 1499: 130, 2205: 1, 2206: 1, 2218: 68, 2238: 68, 2239: 68, 2241: 8, 2242: 8}
 # Quêtes dont les données n'ont pas le donneur : ce qui est sûr (nom français du jeu, suite de la quête voisine), rien de plus.
 # 9051 « Toxic Test » : Torwa Pathfinder, même PNJ que 9052 (QuestieDB Classic).
+# Quêtes qui ne font qu'envoyer chez quelqu'un : plus proposées une fois la quête où elles mènent faite
+LEAD = {1717, 2996, 3001, 1704, 1700, 1703}
 EXTRA = {65602: ["20", "A", "", "", None], 97183: ["60", "H", "97182", "7644", None], 9051: ["50", "", "9052", "", 9052]}
 KNOWN = {1951, 1952}
 q = lambda s: '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'  # noqa: E731
@@ -94,7 +103,7 @@ def main():
             mask = int(f[5] or 0)
             if f[4] in SIDE:
                 mask = sum(2 ** b for b in range(40) if (SIDE[f[4]] >> b) & 1 and (not mask or (mask >> b) & 1))
-            info.setdefault(i, [f[2], mask, f[7], f[8], [], f[9]])[4].append((names.get(at[2], ""), mp, at[0], at[1]))
+            info.setdefault(i, [f[2], mask, f[7], f[8], [], f[9] or (f[10].strip() if i in LEAD else "")])[4].append((names.get(at[2], ""), mp, at[0], at[1]))
     for i, (lvl, side, one, excl, near) in EXTRA.items():
         if i not in info:
             info[i] = [lvl, SIDE.get(side, 0), one, "", info[near][4] if near else [("", "", "", "")], excl]
@@ -136,6 +145,7 @@ def main():
     fr = dict(re.findall(r"^(o?\d+)=(.*)$", (SRC.parent / "ConfortQuetesFRData.lua").read_text(encoding="utf-8")
                          .split("ns.CONFORT_QUEST_NAMES_FR")[0], re.M))
     byname = {v: k for k, v in names.items()}
+    fr[byname.get("Dead Drop")] = "Point de dépôt"  # (« Piquet boîte morte » dans la base : mot à mot ; nom de Wowhead Forever)
     people = sorted({info[i][4][0][0] for i in set(used) if i in info} - {""})
     rows = [(n, fr[byname[n]]) for n in people if fr.get(byname.get(n)) and fr[byname[n]] != n]
     out += ['if GetLocale and GetLocale() == "frFR" and ns.CLASS_QUEST_NAMES_FR then', "  local N = ns.CLASS_QUEST_NAMES_FR",

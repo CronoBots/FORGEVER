@@ -15,6 +15,19 @@ do
   end
 end
 
+-- Marche de l'Ouest : « Testing the Wells » (92742), la première quête d'Alba Lunepâle vers « Destruction dans les
+-- Mortemines », absente du tri par carte. QuestieDB Forever (foreverBaseQuest : donnée par 253092, niveau 12, dès le 9,
+-- Alliance), relevé le 02/01/2027 ; la place d'Alba est déjà dans la base.
+do
+  local pins = ns.CONFORT_QUEST_PINS
+  for map, raw in pairs(pins or {}) do
+    local _, at = raw:find("\n![%d.]+,[%d.]+,253092\n")
+    if at and raw:find("\n92745|", at, true) and not raw:find("\n92742|", 1, true) then
+      pins[map] = raw:sub(1, at) .. "92742|12|9|0|A||0\n" .. raw:sub(at + 1)
+    end
+  end
+end
+
 
 local L -- outils de ConfortQuetes.lua : journal, conditions d'une quête, donneurs d'une carte
 local function ready() L = L or ns._QuestLib; return L ~= nil end
@@ -142,6 +155,110 @@ function ns:QuestChain(qid)
     if s and not log.on[s] then r.next = s; r.giver = ns.QuestGiverAt(s) end
   end
   return r
+end
+
+-- Suite affichée d'une quête de donjon : toutes les quêtes à faire avant, même quand plusieurs sont demandées à la fois
+-- (la suite écrite dans InstQuestsData.lua n'en garde qu'une par étape). Mêmes conditions que « Me guider ». Parmi
+-- plusieurs au choix : celle déjà faite, sinon celle de ton journal, sinon le chemin le plus court qui te soit ouvert.
+local function needs(id, c) -- conditions d'une quête ; inconnue de la base : l'étape écrite juste avant elle
+  return L.questInfo(id) or { one = c.prev[id] and { c.prev[id] }, unknown = true }
+end
+-- Longueur du chemin jusqu'à une quête, comptée une seule fois par quête (sinon les choix multiples se multiplient)
+local function size(id, c)
+  local n = c.size[id]
+  if n then return n end
+  c.size[id] = 1000 -- (quête qui reviendrait à elle-même : jamais choisie)
+  local q = needs(id, c)
+  n = q.unknown and 101 or 1 -- (une quête sans fiche en dernier)
+  for _, p in ipairs(q.all or {}) do n = n + size(p, c) end
+  local best
+  for _, p in ipairs(q.one or {}) do
+    local pq = L.questInfo(p)
+    if not pq or L.whyNot(pq) ~= "never" then local m = size(p, c); if not best or m < best then best = m end end
+  end
+  n = n + (best or 0)
+  c.size[id] = n
+  return n
+end
+local function before(id, c, depth, out)
+  if depth > 60 then return out end
+  local q = needs(id, c)
+  local function take(p)
+    if c.seen[p] then return end
+    c.seen[p] = true
+    before(p, c, depth + 1, out)
+    out[#out + 1] = p
+  end
+  for _, p in ipairs(q.all or {}) do take(p) end
+  local pick, best
+  for _, p in ipairs(q.one or {}) do
+    if c.seen[p] then return out end
+    if L.log.done[p] then pick = p; break end
+    if L.log.on[p] then pick, best = p, -1 end
+    local pq = L.questInfo(p)
+    if best ~= -1 and (not pq or L.whyNot(pq) ~= "never") then
+      local n = size(p, c)
+      if not best or n < best then pick, best = p, n end
+    end
+  end
+  if not pick then -- (aucune n'est pour toi, race ou classe : la première de ton camp, pour montrer la suite quand même)
+    local side = ((UnitFactionGroup and UnitFactionGroup("player")) or ""):sub(1, 1)
+    for _, p in ipairs(q.one or {}) do
+      local pq = L.questInfo(p)
+      if not pick and (not pq or pq.side == "" or pq.side == side) then pick = p end
+    end
+  end
+  if pick then take(pick) end
+  return out
+end
+function ns.FullQuestChain(q)
+  if not (q and q.qid and not q.chainFull and ready()) then return q end
+  q.chainFull = true
+  L.refresh()
+  local prev = {}
+  for n = 2, #(q.chain or {}) do prev[q.chain[n].qid] = q.chain[n - 1].qid end
+  local list = before(q.qid, { seen = { [q.qid] = true }, size = {}, prev = prev }, 0, {})
+  if #list == 0 then return q end
+  local known, chain, have = {}, {}, { [q.qid] = true }
+  for _, c in ipairs(q.chain or {}) do known[c.qid] = c.name end
+  local function add(id)
+    chain[#chain + 1] = { qid = id, name = ns.QuestTitle(id, known[id] or L.questName(id)), done = L.log.done[id] or false, cur = id == q.qid }
+  end
+  for _, id in ipairs(list) do if not have[id] then have[id] = true; add(id) end end
+  add(q.qid)
+  local step = #chain
+  for i = (q.step or 0) + 1, #(q.chain or {}) do
+    if q.step and not have[q.chain[i].qid] then chain[#chain + 1] = q.chain[i] end
+  end
+  q.chain, q.step = chain, step
+  return q
+end
+-- Quêtes facultatives qui envoient vers celle-ci (« Allez voir Shoni ») : pas demandées, mais elles donnent de l'expérience
+local leads = {}
+function ns.QuestLeads(id)
+  id = tonumber(id)
+  if not (id and ready()) then return {} end
+  local all = leads[id]
+  if not all then
+    all = {}
+    local seen = {}
+    for _, raw in pairs(ns.CONFORT_QUEST_PINS or {}) do
+      for from in raw:gmatch("\n(%d+)|[^\n]*|" .. id .. "%f[^%d]") do
+        from = tonumber(from)
+        local q = not seen[from] and L.questInfo(from)
+        seen[from] = true
+        if q and q.to == id then all[#all + 1] = from end
+      end
+    end
+    table.sort(all)
+    leads[id] = all
+  end
+  local out = {}
+  for _, from in ipairs(all) do
+    local q = L.questInfo(from)
+    if not L.log.done[from] and (L.log.on[from] or L.whyNot(q) ~= "never") then out[#out + 1] = from end
+  end
+  return out
 end
 
 -- Donneur dans le donjon : sa zone est le donjon (la carte du jeu donne deux numéros aux Profondeurs de Rochenoire)

@@ -13,15 +13,18 @@ more("HUNTER", 1, "94007/94792/94863/94864/94793/94978/94979/94013/94050", { int
 more("ROGUE", 1, "2360/2359/2460", { any = "2480/2609" })
 more("PRIEST", 1, "5640/94773/94774/94775/94776/94777/94778/94817/94821/94822/94823/94824")
 more("PRIEST", 2, "94818/94819/94820")
+more("WARLOCK", 2, "1717/1716/1472/1476", { intro = "1717" })
+more("WARLOCK", 3, "2996/3001", { intro = "2996/3001" })
 more("WARLOCK", 7, "7562/7563/7564", { any = "7631" })
 more("DRUID", 1, "94911/94912/94913/94914/94006/94638", { any = "6001/6002/94638" })
 -- 5e valeur : les fins de la suite (ns:ClassMilestone)
 for class, list in pairs({
   WARRIOR = {
-    { "Armure de guerrier|Warrior's armor", 20, "INV_Chest_Plate06", "1698/1699/1702/1701/1782/1705/1706/1708/1709/1710/1711/1823/1824/1825/1838/1848/1839/1842/1843/1840/1844/1845/1841/1846/1847", { all = "1706/1709/1711/1843/1845/1847" } },
+    { "Armure de guerrier|Warrior's armor", 20, "INV_Chest_Plate06", "1698/1699/1702/1701/1782/1704/1700/1703/1705/1706/1708/1709/1710/1711/1823/1824/1825/1838/1848/1839/1842/1843/1840/1844/1845/1841/1846/1847", { all = "1706/1709/1711/1843/1845/1847" } },
     { "Objet de classe (temple d'Atal'Hakkar)|Class item (Temple of Atal'Hakkar)", 50, "INV_Misc_Gem_Emerald_02", "8417/8423/8424/8425", { any = "8425" } },
   },
   PALADIN = {
+    { "Épée du deuil|Sword of Mourning", 50, "INV_Sword_25", "93030/99187", { any = "99187" } },
     { "Objet de classe (temple d'Atal'Hakkar)|Class item (Temple of Atal'Hakkar)", 50, "INV_Misc_Gem_Emerald_02", "8415/8414/8416/8418", { any = "8418" } },
   },
   HUNTER = {
@@ -30,6 +33,7 @@ for class, list in pairs({
   ROGUE = {
     { "Première mission de voleur|First rogue assignment", 10, "INV_Misc_Note_01", "2205/2206/2218/2238/2239/2241/2242/1859/1885/1963/1858/1886/1898/1899/1978", { any = "2206/2239/2242/1858/1978" } },
     { "Crochetage|Lockpicking", 16, "INV_Misc_Key_03", "2259/2260/2298/2299/2300/2281/2282/1998/1999/2378/2380/2379/2382/2381", { any = "2282/2381" } },
+    { "Corne de Xelthos et Œil de Bhossca|Horn of Xelthos and Eye of Bhossca", 20, "INV_Misc_Horn_02", "78261/78307/78676/78699", { any = "78699" } },
     { "Objet de classe (temple d'Atal'Hakkar)|Class item (Temple of Atal'Hakkar)", 50, "INV_Misc_Gem_Emerald_02", "8233/8234/8235/8236", { any = "8236" } },
   },
   PRIEST = {
@@ -40,6 +44,7 @@ for class, list in pairs({
     { "Objet de classe (temple d'Atal'Hakkar)|Class item (Temple of Atal'Hakkar)", 50, "INV_Misc_Gem_Emerald_02", "8410/8411/8412/8413", { any = "8413" } },
   },
   MAGE = {
+    { "Métamorphose : cochon|Polymorph: Pig", 60, "Spell_Magic_PolymorphPig", "9362/9364", { any = "9364" } },
     { "Première mission de mage|First mage assignment", 10, "INV_Misc_Book_09", "1860/1861/1879/1880/1881/1882/1883/1884/93791/93797", { any = "1861/1880/1882/1884/93797" } },
     { "Robe de mage|Mage's robe", 15, "INV_Chest_Cloth_21", "1919/1920/1921/1941/1959/1960/1961/1962", { any = "1941/1962" } },
     { "Vêtement de mage|Mage's garment", 26, "INV_Chest_Cloth_25", "1939/1938/1940/1942/1943/1944/1945/1946", { any = "1942/1946" } },
@@ -47,6 +52,7 @@ for class, list in pairs({
     { "Objet de classe (temple d'Atal'Hakkar)|Class item (Temple of Atal'Hakkar)", 50, "INV_Misc_Gem_Emerald_02", "8250/8251/8252/8253", { any = "8253" } },
   },
   WARLOCK = {
+    { "Orbe de Soran'ruk|Orb of Soran'ruk", 20, "INV_Misc_Orb_03", "1740", { any = "1740" } },
     { "Invocation d'un diablotin|Summon Imp", 1, "Spell_Shadow_SummonImp", "1598/1599/1470/1485/1499", { any = "1598/1599/1470/1499" } },
     { "Invocation d'un incube|Summon Incubus", 20, "Spell_Shadow_SummonSuccubus", "65602/65603/65593/65597/65601/65610/65604", { any = "65603/65597/65604" } },
     { "Robe de démoniste|Warlock's robe", 31, "INV_Chest_Cloth_12", "4736/4737/4738/4739/1796/4781/4782/4783/4784/4786", { any = "4786" } },
@@ -65,20 +71,28 @@ end
 -- Même forme que ns.CLASS_QUEST_INFO (le titre vient du jeu)
 for id, row in pairs({
   [1470] = "|1|8589934608|||Venya Marthand|1420|31.0|66.4||1485",
+  [1472] = "|20|8589934770|||Carendin Halgar|1458|85.1|26.0||1507",
+  [1476] = "|20|8589934770|1472||Godrick Farsan|1458|84.8|14.8||1507",
   [1485] = "|1|8589934722|||Ruzan|1411|42.6|69.0||1470",
   [1499] = "|1|8589934722|1470/1485||Ruzan|1411|42.6|69.0||",
   [1598] = "|1|4294967297|||Drusilla La Salle|1429|49.9|42.7||1599",
   [1599] = "|1|4294967364|||Alamar Grimm|1426|28.7|66.1||1598",
   [1698] = "|20|4294967373|||Wu Shen|1453|80.6|59.9||",
   [1699] = "|20|4294967373|||Yorus Barleybrew|1433|21.5|44.7||",
+  [1700] = "|20|1|1782||Furen Longbeard|1453|64.6|37.2||1705",
   [1701] = "|20|4294967373|1702||Furen Longbeard|1453|64.6|37.2||",
   [1702] = "|20|4294967373|1699||Yorus Barleybrew|1433|21.5|44.7||",
+  [1703] = "|20|8|1782||Furen Longbeard|1453|64.6|37.2||1710",
+  [1704] = "|20|68|1782||Furen Longbeard|1453|64.6|37.2||1708",
   [1705] = "|20|4294967373|1782||Grimand Elmore|1453|59.7|33.8||",
   [1706] = "|20|4294967373|1705||Grimand Elmore|1453|59.7|33.8||",
   [1708] = "|20|4294967373|1782||Klockmort Spannerspan|1455|67.9|46.1||",
   [1709] = "|20|4294967373|1708||Klockmort Spannerspan|1455|67.9|46.1||",
   [1710] = "|20|4294967373|1782||Mathiel|1457|59.5|45.4||",
   [1711] = "|20|4294967373|1710||Mathiel|1457|59.5|45.4||",
+  [1716] = "|20|4294967373|||Gakin the Darkbinder|1453|39.2|85.2||",
+  [1717] = "|20|4294967373|||Lago Blackwrench|1455|47.6|9.3||1716",
+  [1740] = "|20|0|||Doan Karhan|1413|49.3|57.2||",
   [1782] = "|20|4294967373|1701||Furen Longbeard|1453|64.6|37.2||",
   [1796] = "|31|0|||Menara Voidrender|1413|62.5|35.5||",
   [1799] = "|35|0|||Menara Voidrender|1413|62.5|35.5||",
@@ -162,6 +176,8 @@ for id, row in pairs({
   [2381] = "|16|8589934770|2382||Wrenix the Wretched|1413|63.1|36.3||",
   [2382] = "|16|8589934770|2379||Zando'zan|1454|42.7|53.0||",
   [2460] = "|20|8589934770|||Shenthul|1454|43.1|53.7||",
+  [2996] = "|30|8589934770|||Gan'rul Bloodeye|1454|48.3|45.3||1801",
+  [3001] = "|30|8589934770|||Carendin Halgar|1458|85.1|26.0||1801",
   [4736] = "|31|4294967373|||Briarthorn|1455|50.4|5.7||4737/4738/4739",
   [4737] = "|31|8589934770|||Zevrost|1454|48.5|45.4||4736/4738/4739",
   [4738] = "|31|4294967373|||Demisette Cloyce|1453|39.2|85.0||4736/4737/4739",
@@ -232,6 +248,8 @@ for id, row in pairs({
   [9052] = "|50|0|||Torwa Pathfinder|1449|71.6|76.0||",
   [9053] = "|50|0|9051||Torwa Pathfinder|1449|71.6|76.0||",
   [9063] = "|50|0|||Loganaar|1450|52.5|40.6||",
+  [9362] = "|60|0|||Archmage Xylem|1447|29.3|40.2||",
+  [9364] = "|60|0|9362||Archmage Xylem|1447|29.3|40.2||",
   [65593] = "|20|8589934770|1472||Godrick Farsan|1458|84.8|14.8||1507",
   [65597] = "|20|8589934770|65593||Carendin Halgar|1458|85.1|26.0||1507",
   [65601] = "|20|8589934770|1507||Cazul|1454|47.1|46.4||1472",
@@ -239,6 +257,11 @@ for id, row in pairs({
   [65603] = "|20|4294967373|65602||Gakin the Darkbinder|1453|39.2|85.2||",
   [65604] = "|20|8589934770|65610||Gan'rul Bloodeye|1454|48.3|45.3||1472",
   [65610] = "|20|8589934770|65601||Magar|1454|63.7|49.9||1472",
+  [78261] = "|1|0|||Dead Drop|1421|47.1|71.0||",
+  [78307] = "|1|0|78261||Dead Drop|1421|47.1|71.0||",
+  [78676] = "|25|0|78307||Dead Drop|1421|47.1|71.0||",
+  [78699] = "|25|0|78676||Dead Drop|1421|47.1|71.0||",
+  [93030] = "|50|8589934770|||Knight of Mourning|1420|17.6|67.6||",
   [93791] = "|10|4294967373|||Belann Windwood|2521|62.9|77.4||",
   [93797] = "|10|4294967373|93791||Belann Windwood|2521|62.9|77.4||",
   [94003] = "|10|12884901888|||Seena Skybreaker|2521|59.9|72.9||",
@@ -305,6 +328,7 @@ for id, row in pairs({
   [98731] = "|20|8|98396||Great Cat Spirit|1450|58.4|73.5||98738/98739",
   [98738] = "|20|12884901888|98404||Avatar of Saeyleenan|1450|43.9|73.4||98731/98739",
   [98739] = "|20|32|98342||Great Cat Spirit|1450|58.4|73.5||98731/98738",
+  [99187] = "|50|8589934770|||Knight of Mourning|1420|17.6|67.6||",
 }) do if not I[id] then I[id] = row end end
 if I[2607] then I[2607] = I[2607]:gsub("|||Master Mathias", "|2359||Master Mathias") end
 if GetLocale and GetLocale() == "frFR" and ns.CLASS_QUEST_NAMES_FR then
@@ -321,6 +345,7 @@ if GetLocale and GetLocale() == "frFR" and ns.CLASS_QUEST_NAMES_FR then
     ["Commander Ashlam Valorfist"] = "Commandant Ashlam Valorfist",
     ["Dark Cleric Beryl"] = "Sombre clerc Beryl",
     ["Dark Cleric Duesten"] = "Sombre clerc Duesten",
+    ["Dead Drop"] = "Point de dépôt",
     ["Deathguard Billmuth"] = "Nécrogarde Billmuth",
     ["Deathguard Falgan"] = "Nécrogarde Falgan",
     ["Elayaa Easewind"] = "Elayaa Calmevent",
@@ -334,6 +359,7 @@ if GetLocale and GetLocale() == "frFR" and ns.CLASS_QUEST_NAMES_FR then
     ["High Sorcerer Andromath"] = "Grand sorcier Andromath",
     ["Impsy"] = "Démonet",
     ["Josephine Carson"] = "Joséphine Carson",
+    ["Knight of Mourning"] = "Chevalier du deuil",
     ["Lord Grayson Shadowbreaker"] = "Seigneur Grayson Shadowbreaker",
     ["Lord Jorach Ravenholdt"] = "Seigneur Jorach Ravenholdt",
     ["Lotheluum Starbreeze"] = "Lotheluum Brise-Stellaire",
