@@ -7,3 +7,4 @@
 - **Attunements: left to do, characters, group**: see what is left, most advanced first, then the attunements of all your characters and of your group. In a group, those who have FORGEVER see yours too; you can turn it off in Settings › Dungeons and raids.
 - **Attunements your way**: hide the ones you do not care about, and prepare the announcement of a finished one to your guild in one click.
 - **Class quests**: five more chains, Sword of Mourning (paladin), Eye of Bhossca and Ravenholdt (rogue), Polymorph: Pig (mage) and Orb of Soran'ruk (warlock). The Kor Gem joins the Horde paladin chain.
+- **Every page looked over**: at the auction house, your upgrades now come before the recipes, and each group folds. On-screen messages no longer cover the menu, and hated reputations are no longer suggested.

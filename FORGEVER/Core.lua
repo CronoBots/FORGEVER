@@ -542,15 +542,34 @@ local notePool = {}
 local NOTE_READ, NOTE_WAIT = 2.5, 12          -- affiché moins longtemps : pas lu, il reviendra ; autant en attente au plus
 local noteLate = {}                           -- mots chassés avant d'être lus, du plus ancien au plus récent
 local notePut
+-- Bas du mot le plus récent, compté depuis le haut de l'écran. La fenêtre de FORGEVER est ouverte à cet endroit : la pile
+-- passe juste au-dessus d'elle, sinon juste en dessous (capture du 02/01/2027 : un avertissement cachait son menu)
+local function noteBase()
+  local base, total = NOTE_Y - notes[1].h, -4
+  for _, f in ipairs(notes) do total = total + f.h + 4 end
+  local w = _G.WFOHubFrame
+  if not (w and w:IsShown()) then return base end
+  local H, W, k = UIParent:GetHeight(), UIParent:GetWidth(), UIParent:GetEffectiveScale()
+  local top, bottom, left, right, s = w:GetTop(), w:GetBottom(), w:GetLeft(), w:GetRight(), w:GetEffectiveScale()
+  for _, v in ipairs({ H or false, W or false, k or false, top or false, bottom or false, left or false, right or false, s or false }) do if not ns.isNum(v) then return base end end
+  if k <= 0 then return base end
+  s = s / k; top, bottom, left, right = top * s, bottom * s, left * s, right * s
+  local half = NOTE_W / 2 + 15
+  if right < W / 2 - half or left > W / 2 + half or H + base > top or H + base + total < bottom then return base end -- (elle est ailleurs)
+  if top + 6 + total <= H then return top + 6 - H end
+  if bottom - 6 - total >= 0 then return bottom - 6 - total - H end
+  return base
+end
 local function noteStep()
-  local now, y = GetTime(), NOTE_Y
+  local now = GetTime()
   for i = #notes, 1, -1 do
     local f = notes[i]
     if now >= f.till then f:Hide(); notePool[#notePool + 1] = table.remove(notes, i) end
   end
+  local y = notes[1] and noteBase()
   for _, f in ipairs(notes) do
     f:SetAlpha(math.max(0, math.min(1, (now - f.born) / 0.2, (f.till - now) / 0.6)))
-    f:ClearAllPoints(); f:SetPoint("BOTTOM", UIParent, "TOP", 0, y - f.h)
+    f:ClearAllPoints(); f:SetPoint("BOTTOM", UIParent, "TOP", 0, y)
     y = y + f.h + 4 -- (les plus anciens montent)
   end
   if #noteLate > 0 and #notes < NOTE_MAX then notePut(table.remove(noteLate, 1), true) return end
@@ -590,6 +609,7 @@ notePut = function(text, late)
   if not noteDriver then noteDriver = CreateFrame("Frame"); noteDriver:SetScript("OnUpdate", noteStep) end
   noteDriver:Show(); noteStep()
 end
+ns._Notes = notes -- (tests)
 -- Messages qui arrivaient tout seuls (20/12/2026 : « les alertes écran, il en faut le moins possible car cela est assez
 -- ennuyant ») : plus montrés. Seuls restent à l'écran les messages qui répondent à un clic ou à une touche, et les
 -- alertes dont le joueur a lui-même allumé l'option (air, recharges, conseil aux jets, amélioration ramassée, maître de

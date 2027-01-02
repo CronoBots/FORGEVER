@@ -7,3 +7,4 @@
 - **Accès : reste à faire, personnages, groupe** : vois ce qu'il te reste, le plus avancé d'abord, puis les accès de tous tes personnages et de ton groupe. Dans le groupe, ceux qui ont FORGEVER voient aussi les tiens ; tu peux le couper dans Réglages › Donjons et raids.
 - **Accès à ta main** : masque ceux qui ne t'intéressent pas, et prépare en un clic l'annonce d'un accès terminé à ta guilde.
 - **Quêtes de classe** : cinq suites en plus, l'Épée du deuil (paladin), l'Œil de Bhossca et Ravenholdt (voleur), la Métamorphose : cochon (mage) et l'Orbe de Soran'ruk (démoniste). La gemme de Kor rejoint la suite du paladin de la Horde.
+- **Pages relues une par une** : à l'hôtel des ventes, tes améliorations passent avant les recettes, et chaque groupe se replie. Les mots à l'écran ne cachent plus le menu, et les réputations haïes ne sont plus proposées.

@@ -434,7 +434,8 @@ local FAMILY_NAMES = { cloth = { "Tissus", "Cloth" }, metal = { "Minerais, barre
   leather = { "Cuirs et peaux", "Leather and hides" }, enchant = { "Composants d'enchantement", "Enchanting materials" } }
 local FAMILY_ICONS = { cloth = "Interface\\Icons\\INV_Fabric_Linen_01", metal = "Interface\\Icons\\INV_Ore_Copper_01", herb = "Interface\\Icons\\INV_Misc_Flower_02",
   leather = "Interface\\Icons\\INV_Misc_LeatherScrap_03", enchant = "Interface\\Icons\\INV_Enchant_DustStrange" }
-local function pctText(p) return (p >= 0 and "+" or "−") .. string.format("%.0f %%", math.abs(p)) end
+-- (un prix n'est jamais nul : « −100 % » dirait que l'objet est donné)
+local function pctText(p) return (p >= 0 and "+" or "−") .. string.format("%.0f %%", p < 0 and math.min(99, -p) or p) end
 function ns._AHTrendView(scanTxt)
   local t = ns:AHTrends()
   local M = ns.MoneyText
@@ -696,7 +697,7 @@ PAGE_FUNCS.ah = function()
         or ns.FrEn("Ouvre l'hôtel des ventes et lis les prix : ce qui rapporte s'affichera ici.", "Open the auction house and read the prices: what pays will show up here.") })
   else
     ns._Hero({ icon = "Interface\\Icons\\INV_Misc_Coin_01", over = hub.ahFor and ns.ShortName(hub.ahFor) or ns.FrEn("En vente pour toi", "On sale for you"),
-      title = ns.N(#ups, ns.FrEn("amélioration en vente", "upgrade on sale"), ns.FrEn("améliorations en vente", "upgrades on sale")),
+      title = busy and #ups == 0 and ns.FrEn("Calcul en cours…", "Working it out…") or ns.N(#ups, ns.FrEn("amélioration en vente", "upgrade on sale"), ns.FrEn("améliorations en vente", "upgrades on sale")),
       line = gcount > 0 and gtime > (t or 0) and ns.FrEn("Derniers prix : ta guilde, le ", "Latest prices: your guild, ") .. ns.Date("%d/%m à %H:%M", gtime)
         or (t and t > 0) and ns.FrEn("Prix lus le ", "Prices read on ") .. ns.Date("%d/%m à %H:%M", t) or ns.FrEn("Prix pas encore lus", "Prices not read yet"),
       stats = { { bestUp > 0 and string.format("+%.0f %%", bestUp) or "—", ns.FrEn("le meilleur gain", "biggest upgrade"), bestUp > 0 and { 0.35, 1, 0.45 } or nil }, { deals, ns.FrEn("à bon prix", "good deals"), nil, ns.FrEn("à bon prix", "good deal") }, { sellN, ns.FrEn("objets à vendre dans tes sacs", "items to sell in your bags") } },
@@ -759,15 +760,16 @@ PAGE_FUNCS.ah = function()
       right = string.format("+%.1f", x.gain), rightColor = { 0.12, 1, 0.2 },
       right2 = string.format("+%.0f %%", x.pct) .. (perGold and perGold >= 0.1 and ns.Dec(string.format(" · %.1f/po", perGold)) or ""), pct = x.pct, ahPrice = x.price }
   end
-  local list = {}
-  -- Recettes de tes métiers que tu ne connais pas, en vente (pour toi seulement)
+  local list, recipes = {}, {}
+  -- Recettes de tes métiers que tu ne connais pas, en vente (pour toi seulement), après les améliorations : la page en
+  -- annonçait 28 et montrait d'abord vingt recettes (capture du 02/01/2027)
   if not hub.ahFor then
     local okR, onSale = pcall(ns.RecipesOnSale, ns)
     if okR and #onSale > 0 then
-      list[#list + 1] = { header = ns.FrEn("Recettes que tu ne connais pas, en vente", "Recipes you don't know, on sale"), count = #onSale }
+      recipes[1] = { header = ns.FrEn("Recettes que tu ne connais pas, en vente", "Recipes you don't know, on sale"), count = #onSale, fold = "ahrec" }
       for i, x in ipairs(onSale) do
-        if i <= 20 then
-          list[#list + 1] = { id = x.id, key = "ahrec:" .. x.id, onClick = open and function() ahBuyClick(x.id) end or nil,
+        if i <= 200 then
+          recipes[#recipes + 1] = { id = x.id, key = "ahrec:" .. x.id, onClick = open and function() ahBuyClick(x.id) end or nil,
             tipLines = { open and "Clic : le préparer à l'achat dans l'onglet FORGEVER de l'hôtel des ventes" or "Hôtel des ventes ouvert, un clic le prépare à l'achat" },
             sub = tostring(x.prof) .. " · " .. (x.ready and ns.FrEn("à apprendre tout de suite", "ready to learn") or ns.FrEn("à la compétence ", "at skill ") .. x.skill)
               .. (x.gain > 0 and ns.FrEn(" · |cff59ff70fabrique une amélioration pour toi|r", " · |cff59ff70crafts an upgrade for you|r") or ""),
@@ -848,11 +850,13 @@ PAGE_FUNCS.ah = function()
       return a.gain > c.gain
     end)
   end
-  list[#list + 1] = { header = none and "Rien avec tes filtres : voici toutes les améliorations en vente" or budget > 0 and ("Toutes les améliorations à " .. ns.MoneyText(budget) .. " ou moins") or #all < #ups and ns.FrEn("Avec tes filtres", "With your filters") or "Toutes les améliorations en vente", count = (not none and #all < #ups) and ns.FrEn(#all .. " sur " .. #ups, #all .. " of " .. #ups) or #all }
+  -- (calcul pas fini : pas de titre « 0 » ; repliable, pour passer aux recettes)
+  if not (busy and #ups == 0) then list[#list + 1] = { fold = "ahups", header = none and "Rien avec tes filtres : voici toutes les améliorations en vente" or budget > 0 and ("Toutes les améliorations à " .. ns.MoneyText(budget) .. " ou moins") or #all < #ups and ns.FrEn("Avec tes filtres", "With your filters") or "Toutes les améliorations en vente", count = (not none and #all < #ups) and ns.FrEn(#all .. " sur " .. #ups, #all .. " of " .. #ups) or #all } end
   for i, x in ipairs(all) do
     if i > 200 then break end
     list[#list + 1] = row(x)
   end
+  for _, d in ipairs(recipes) do list[#list + 1] = d end
   showRows(list, busy and "Calcul des améliorations en vente…" or (t and t > 0) and "Aucune amélioration en vente à la dernière lecture."
     or "Ouvre l'hôtel des ventes, puis clique sur « Lire les prix ».")
 end

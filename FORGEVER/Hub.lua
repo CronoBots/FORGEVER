@@ -2410,6 +2410,9 @@ local function fillRow(r, d)
     if d.rightColor == "accent" then r.right:SetTextColor(rgb(accent()))
     elseif d.rightColor then r.right:SetTextColor(unpack(d.rightColor)) else r.right:SetTextColor(rgb(s.text)) end
     r.right2:SetText(ns.CapFirst((type(d.right2) == "function" and d.right2() or d.right2) or ""))
+    -- (ligne d'un seul texte avec ce mot seul : à la hauteur du titre, pas en dessous)
+    r.right2:ClearAllPoints()
+    if sub == "" and (r.right:GetText() or "") == "" then r.right2:SetPoint("RIGHT", -14, 0) else r.right2:SetPoint("BOTTOMRIGHT", -14, 6) end
     -- Deuxième valeur mise en avant (ex. : grade de guilde) : texte clair et plus gras au lieu du gris
     local kind2 = d.right2Strong and "medium" or "regular"
     if allTexts[r.right2] and allTexts[r.right2][1] ~= kind2 then setFont(r.right2, kind2, 12); allTexts[r.right2] = { kind2, 12 } end
@@ -2430,7 +2433,7 @@ local function fillRow(r, d)
     if not (ns.isNum(tw) and tw > 0) then return 140 end
     return math.min(tw + 26, math.floor(w * 0.6))
   end
-  r.name:SetPoint("RIGHT", r, "RIGHT", -inset(r.right), 0)
+  r.name:SetPoint("RIGHT", r, "RIGHT", -inset(sub == "" and (r.right:GetText() or "") == "" and r.right2 or r.right), 0)
   -- (valeur seule : centrée en hauteur, elle descend sur la deuxième ligne, qui s'arrête avant elle)
   r.sub:SetPoint("RIGHT", r, "RIGHT", -inset((r.right2:GetText() or "") == "" and r.right or r.right2), 0)
   local colsW = setCols(r, d.cols, w, false)
@@ -6505,6 +6508,7 @@ do
   GET.toolButton = function() return toolButton end; SET.toolButton = function(v) toolButton = v end
   GET.fitToolbar = function() return fitToolbar end; SET.fitToolbar = function(v) fitToolbar = v end
   GET.placeList = function() return placeList end; SET.placeList = function(v) placeList = v end
+  ns._ShowRows = showRows -- (tests)
   GET.showRows = function() return showRows end; SET.showRows = function(v) showRows = v end
   GET.showText = function() return showText end; SET.showText = function(v) showText = v end
   GET.gainRight = function() return gainRight end; SET.gainRight = function(v) gainRight = v end

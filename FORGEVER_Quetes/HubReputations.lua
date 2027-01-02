@@ -879,7 +879,8 @@ PAGE_FUNCS.reps = function()
     if e.f.st ~= 0 and e.st and (e.st ~= 4 or (e.cur or 0) > 0) then
       met = met + 1
       if by[e.st] then by[e.st] = by[e.st] + 1 end
-      if e.st < 8 and e.cur and (e.max or 0) > 0 then near[#near + 1] = e end
+      -- (faction haïe ou hostile, comme le Syndicat : « encore 4 000 avant Hostile » n'aide personne)
+      if e.st >= 3 and e.st < 8 and e.cur and (e.max or 0) > 0 then near[#near + 1] = e end
     end
   end
   table.sort(near, function(a, b) local x, y = a.cur / a.max, b.cur / b.max; if x ~= y then return x > y end return a.f.id < b.f.id end)

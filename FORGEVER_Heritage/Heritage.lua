@@ -213,7 +213,7 @@ local function achRow(a, list)
       if ns.isStr(c.s) and c.s ~= "" and c.s ~= a.name then
         local go = not c.ok and goInstance(c.s) or nil
         local lieu = not c.ok and at[c.s] or nil
-        list[#list + 1] = { title = (c.ok and "|cff59ff73✓|r " or "") .. c.s, titleColor = c.ok and GREEN or GREY, quality = 1, noWish = true, indent = 26,
+        list[#list + 1] = { title = c.s, titleColor = c.ok and GREEN or GREY, quality = 1, noWish = true, indent = 26,
           icon = c.ok and "Interface\\RaidFrame\\ReadyCheck-Ready" or (go or lieu) and "Interface\\Icons\\INV_Misc_Map_01" or "Interface\\Icons\\INV_Misc_Note_01",
           onClick = go or lieu and function() goTo(lieu) end or nil, tip = go and "Clic : boss et butin" or lieu and FrEn("Clic : la flèche t'y mène", "Click: the arrow takes you there") or nil,
           right2 = go and ns.Tr("Afficher ›") or lieu and FrEn("M'y emmener ›", "Take me there ›") or (c.bar or (ns.isNum(c.req) and c.req > 1)) and ns.isNum(c.q) and (int(c.q) .. " / " .. int(c.req)) or nil }

@@ -122,12 +122,12 @@ check("un joueur arrive : une question, seuls les nouveaux répondent", #SENT ==
 view("group"); local ra = of("Aldo"); ra.GetLeft = function() return 0 end; ra.GetEffectiveScale = function() return 1 end
 local cx; function GetCursorPosition() return cx, 0 end
 local tip = {}; GameTooltip.AddLine = function(_, t) tip[#tip + 1] = plain(t) end; GameTooltip.AddDoubleLine = function(_, a, b) tip[#tip + 1] = plain(a) .. " : " .. plain(b) end
-for i, a in ipairs(T.cols) do if a.key == "ony" then cx = 244 + (i - 0.5) * T.cw end end
+for i, a in ipairs(T.cols) do if a.key == "ony" then cx = 284 + (i - 0.5) * T.cw end end
 ra._scripts.OnEnter(ra); check("une case : l'accès et l'avancée de ce joueur", tip[2] and tip[2]:find("Aldo.- : 7 / 14") ~= nil and T.col._shown, table.concat(tip, " | "))
 tip = {}; cx = 20; ra._scripts.OnUpdate(ra); check("le nom : tout son résumé", tip[1] and tip[1]:find("^Aldo") and not T.col._shown, tip[1])
 ra._scripts.OnLeave(ra)
 for i, h in ipairs(T.heads) do if h.a.key == "ony" then tip = {}; h._scripts.OnEnter(h); check("une colonne : à qui il manque", tip[3] and tip[3]:find("Aldo.- : 7 / 14") ~= nil, table.concat(tip, " | ")); h._scripts.OnLeave(h) end end
-cx = 244 + 0.5 * T.cw; ra._scripts.OnMouseUp(ra); check("clic sur une case : ses étapes", hub.attView == "tree" and hub.attKey == T.cols[1].key)
+cx = 284 + 0.5 * T.cw; ra._scripts.OnMouseUp(ra); check("clic sur une case : ses étapes", hub.attView == "tree" and hub.attKey == T.cols[1].key)
 view("group")
 -- Messages abîmés ou d'une autre version : ignorés
 for _, t in ipairs({ "", "1~A~7~", "1~A~7~01x~3", "2~A~7~01~3", "1~A~7~01~" .. ("9"):rep(200), "bla" }) do FireEvent("CHAT_MSG_ADDON", "WFOA", t, "PARTY", "Bera Tonne-Forever") end

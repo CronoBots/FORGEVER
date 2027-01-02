@@ -6,7 +6,7 @@ if not (ns.HubEnv and ns._AccessEntries) then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
 local GREEN, GOLD = { 0.3, 0.9, 0.42 }, { 1, 0.82, 0.3 }
-local NAME_W, ROW, HEAD = 244, 34, 84
+local NAME_W, ROW, HEAD = 284, 34, 84
 local KINDS = { { "raid", "Raids", "Raids" }, { "key", "Clés de donjon", "Dungeon keys" }, { "item", "Objets utiles", "Useful items" }, { "soon", "Ouvrent bientôt", "Opening soon" } }
 local function L(fr, en) return ns.FrEn(fr, en) end
 local function hideTip() GameTooltip:Hide() end
